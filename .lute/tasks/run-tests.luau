@@ -1,14 +1,8 @@
 --!nocheck
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Jest = require(ReplicatedStorage.Packages.Jest)
--- Lute's unused_variable lint doesn't count writing a property as a use.
--- #178 tracks removing this ignore.
--- lute-lint-ignore(unused_variable)
 local Charm = require(ReplicatedStorage.Packages.Charm)
--- Lute's unused_variable lint doesn't count writing a property as a use.
--- #179 tracks removing this ignore.
--- lute-lint-ignore(unused_variable)
+local Jest = require(ReplicatedStorage.Packages.Jest)
 local Vide = require(ReplicatedStorage.Packages.Vide)
 
 local root = ReplicatedStorage.Packages.Storyteller

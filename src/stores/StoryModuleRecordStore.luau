@@ -596,9 +596,6 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				sourceConnection = nil,
 				destroyingConnection = nil,
 			}
-			-- Lute's unused_variable lint doesn't count writing a property as a use.
-			-- #180 tracks removing this ignore.
-			-- lute-lint-ignore(unused_variable)
 			local loaderEntry = ensureLoaderEntry(storyRequest.storybook.source)
 			loaderEntry.requests[storyRequest.storyModule] = entry
 			-- Source-specific signals require PluginOrOpenCloud in embedded clients.
