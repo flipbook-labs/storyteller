@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.16.1
+
+Internal 1
+
+### Internal
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.png" alt="Tooling" height="18" align="texttop" /></picture> Remove the `unused_variable` lint ignores, so the rule checks every file again. ([#249](https://github.com/flipbook-labs/storyteller/pull/249))
+
 ## v1.16.0
 
 Changes 1 · Internal 2
