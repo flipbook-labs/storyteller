@@ -11,7 +11,9 @@ local function transformControlValue(
 	controlSchema: StoryControl,
 	controlValue: InputStoryControlValue?
 ): InputStoryControlValue?
-	local controlValueOrDefault: InputStoryControlValue? = if controlValue then controlValue else controlSchema.default
+	local controlValueOrDefault: InputStoryControlValue? = if controlValue ~= nil
+		then controlValue
+		else controlSchema.default
 
 	if controlSchema.type == ControlType.Number or controlSchema.type == ControlType.Slider then
 		local numberBasedControl = controlSchema :: NumberBasedStoryControl
