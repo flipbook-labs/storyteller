@@ -1,6 +1,7 @@
 local JestGlobals = require("@pkg/JestGlobals")
 
 local ControlTypes = require("@root/controls/ControlTypes")
+local createBooleanControl = require("@root/controls/constructors/createBooleanControl")
 local createCheckControl = require("@root/controls/constructors/createCheckControl")
 local createMultiSelectControl = require("@root/controls/constructors/createMultiSelectControl")
 local createRadioControl = require("@root/controls/constructors/createRadioControl")
@@ -13,6 +14,12 @@ type InputStoryControlValue = ControlTypes.InputStoryControlValue
 
 local expect = JestGlobals.expect
 local test = JestGlobals.test
+
+test("BooleanControl keeps a false value when its default is true", function()
+	local toggle = createBooleanControl(true)
+
+	expect(transformControlValue(toggle, false)).toBe(false)
+end)
 
 test("CheckControl default value", function()
 	local selectMany = createCheckControl({
