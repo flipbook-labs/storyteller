@@ -17,11 +17,13 @@ local test = JestGlobals.test
 type StoryControls = ControlTypes.StoryControls
 
 --[[
-	The stories next to this spec are written the way UI Labs 2.4.2 documents
-	them, with one story for each story type and control it supports, and one
-	for the Environment module's IsStory. Each story renders one TextLabel
-	whose text shows what the story received, and each case below says what
-	that text should be.
+	The stories in the folder next to this spec are written the way UI Labs
+	2.4.2 documents them, with one story for each story type and control it
+	supports, and one for the Environment module's IsStory. A few more copy how
+	open-source UI Labs projects write their stories, such as building every
+	story from one shared function or switching between sections with a Choose
+	control. Each story renders one TextLabel whose text shows what the story
+	received, and each case below says what that text should be.
 
 	A case with a `gap` is one Storyteller can't render the way UI Labs does
 	yet, and its test is expected to fail. When support lands, that test starts
@@ -52,9 +54,27 @@ local CASES: { [string]: Case } = {
 		text = "Hello",
 		update = { controls = { label = "Bye" }, text = "Bye" },
 	},
+	StoryFactory = {
+		text = "Hello",
+		update = { controls = { label = "Bye" }, text = "Bye" },
+	},
 	RoactKey = {
 		text = "Hello",
 		update = { controls = { label = "Bye" }, text = "Bye" },
+	},
+	FusionReturnsChildren = {
+		text = "Hello",
+		update = { controls = { label = "Bye" }, text = "Bye" },
+		gap = "the `fusion` key, and mounting the instances a story returns",
+	},
+	VideSwitch = {
+		text = "Hello",
+		update = { controls = { section = "Bye" }, text = "Bye" },
+		gap = "the `vide` key",
+	},
+	ChooseWithoutIndex = {
+		text = "Dark",
+		update = { controls = { colorMode = "Light" }, text = "Light" },
 	},
 	Fusion3Scoped = {
 		text = "Hello",
