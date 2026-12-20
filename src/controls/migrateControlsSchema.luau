@@ -1,16 +1,14 @@
-local gt = require("@pkg/GreenTea")
-
 local ControlTypes = require("@root/controls/ControlTypes")
 local StorytellerV140Migration = require("@root/controls/migrations/storyteller-v1.5.0")
 local UILabsV242Migration = require("@root/controls/migrations/ui-labs-v2.4.2")
+local validateControls = require("@root/controls/validateControls")
 
-type StoryControls = ControlTypes.StoryControls
 type StoryControlsSchema = ControlTypes.StoryControlsSchema
 type UILabsControlsSchema = UILabsV242Migration.StoryControlsSchema
 type StorytellerV140ControlsSchema = StorytellerV140Migration.StoryControlsSchema
 
 type Migration = {
-	matcher: (schema: unknown) -> (boolean, gt.Cause?),
+	matcher: (schema: unknown) -> boolean,
 	migrator: (schema: unknown) -> StoryControlsSchema,
 }
 
@@ -44,20 +42,21 @@ end
 local function migrateControlsSchema(
 	schema: StoryControlsSchema | UILabsControlsSchema | StorytellerV140ControlsSchema
 ): StoryControlsSchema
-	if ControlTypes.StoryControlsSchema(schema) then
+	local schemaError = validateControls.validateControlsSchema(schema)
+	if not schemaError then
 		return schema :: StoryControlsSchema
 	end
 
 	local migratedSchema = applyMigration(schema)
-	local success, message = ControlTypes.StoryControlsSchema(migratedSchema)
-
-	if migratedSchema and success then
-		return migratedSchema
-	else
-		error(
-			`failed to parse controls schema (schema doesn't match a known format and couldn't be migrated)\nerr: {message}`
-		)
+	if migratedSchema then
+		local migratedError = validateControls.validateControlsSchema(migratedSchema)
+		if not migratedError then
+			return migratedSchema
+		end
+		error(`Invalid controls schema: {migratedError}`, 0)
 	end
+
+	error(`Invalid controls schema: {schemaError}`, 0)
 end
 
 return migrateControlsSchema

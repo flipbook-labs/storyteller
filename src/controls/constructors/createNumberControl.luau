@@ -1,5 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
+local validateControls = require("@root/controls/validateControls")
 
 type NumberControl = ControlTypes.NumberControl
 
@@ -11,7 +12,7 @@ local function createNumberControl(default: number?, range: NumberRange?, step: 
 		step = step,
 	}
 
-	ControlTypes.NumberControl:assert(control)
+	validateControls.assertControl(ControlType.Number, control)
 
 	return control
 end

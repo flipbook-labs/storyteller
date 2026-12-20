@@ -1,5 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
+local validateControls = require("@root/controls/validateControls")
 
 type SelectControl = ControlTypes.SelectControl
 type SelectOptions = ControlTypes.SelectOptions
@@ -17,7 +18,7 @@ local function createSelectControl(items: { StoryControlValue }, options: Select
 		end
 	end
 
-	ControlTypes.SelectControl:assert(control)
+	validateControls.assertControl(ControlType.Select, control)
 
 	return control
 end

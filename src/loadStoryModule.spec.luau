@@ -840,3 +840,109 @@ describe("frozen Charm state (Studio behavior)", function()
 		expect(table.isfrozen(React.internalState)).toBe(false)
 	end)
 end)
+
+describe("readable validation errors", function()
+	local function loadExpectingError(source: string): string
+		local storyModule = createMockStoryModule(source)
+		local ok, err = pcall(function()
+			loadStoriesFromModule(storyModule, mockPlainStorybook)
+		end)
+
+		expect(ok).toBe(false)
+
+		local message = tostring(err)
+		expect(message).never.toMatch("<cyclic>")
+		expect(message).never.toMatch("input did not match")
+		expect(message).never.toMatch("%^%^%^")
+		return message
+	end
+
+	test("reports a concise field mismatch on a single story module", function()
+		local message = loadExpectingError([[
+			return {
+				name = false,
+				story = function() end,
+			}
+		]])
+
+		expect(message).toMatch("Story is malformed")
+		expect(message).toMatch('"name" must be string, got boolean')
+	end)
+
+	test("reports a concise mismatch when a story module returns a non-table value", function()
+		local message = loadExpectingError([[
+			return "not a story"
+		]])
+
+		expect(message).toMatch("Story is malformed")
+		expect(message).toMatch("expected a story table or function, got string")
+	end)
+
+	test("reports when a story module is missing both story and stories", function()
+		local message = loadExpectingError([[
+			return {
+				name = "ForgotStory",
+			}
+		]])
+
+		expect(message).toMatch("Story is malformed")
+		expect(message).toMatch('missing required field "story"')
+	end)
+
+	test("reports a concise field mismatch on a story group", function()
+		local message = loadExpectingError([[
+			return {
+				name = 123,
+				stories = {
+					{ story = function() end },
+				},
+			}
+		]])
+
+		expect(message).toMatch("Story is malformed")
+		expect(message).toMatch('"name" must be string, got number')
+	end)
+
+	test("reports a concise field mismatch on a story entry inside stories", function()
+		local missingMessage = loadExpectingError([[
+			return {
+				stories = {
+					{ name = "Missing" },
+				},
+			}
+		]])
+		expect(missingMessage).toMatch('Story "Missing" is malformed')
+		expect(missingMessage).toMatch('missing required field "story"')
+
+		local badPropsMessage = loadExpectingError([[
+			return {
+				stories = {
+					{
+						name = "BadProps",
+						story = function() end,
+						props = "not a dict",
+					},
+				},
+			}
+		]])
+		expect(badPropsMessage).toMatch('Story "BadProps" is malformed')
+		expect(badPropsMessage).toMatch('"props" must be a dictionary with string keys, got string')
+	end)
+
+	test("surfaces readable controls schema errors when loading a story", function()
+		local message = loadExpectingError([[
+			return {
+				story = function() end,
+				controls = {
+					speed = {
+						type = "Number",
+						default = "fast",
+					},
+				},
+			}
+		]])
+
+		expect(message).toMatch('control "speed" %(Number%)')
+		expect(message).toMatch('"default" must be number, got string')
+	end)
+end)

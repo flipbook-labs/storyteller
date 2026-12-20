@@ -1,5 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
+local validateControls = require("@root/controls/validateControls")
 
 type MultiSelectControl = ControlTypes.MultiSelectControl
 type MultiSelectOptions = ControlTypes.MultiSelectOptions
@@ -17,7 +18,7 @@ local function createMultiSelectControl(items: { StoryControlValue }, options: M
 		end
 	end
 
-	ControlTypes.MultiSelectControl:assert(control)
+	validateControls.assertControl(ControlType.MultiSelect, control)
 
 	return control
 end

@@ -127,6 +127,22 @@ test("malformed storybook", function()
 
 	expect(success).toBeFalsy()
 	expect(result).toMatch("failed to load storybook")
+	expect(result).toMatch('"storyRoots" must be an array, got string')
+end)
+
+test("storybook returning a non-table reports a clear error", function()
+	local loader = ModuleLoader.createModuleLoader()
+	local storybookModule = createMockStorybookModule([[
+		return "not a storybook"
+	]])
+
+	local success, result = pcall(function()
+		return loadStorybookModule(storybookModule, loader)
+	end)
+
+	expect(success).toBeFalsy()
+	expect(result).toMatch("failed to load storybook")
+	expect(result).toMatch("expected a table, got string")
 end)
 
 describe("legacy support", function()

@@ -818,3 +818,73 @@ describe("Slider", function()
 		end).toThrow()
 	end)
 end)
+
+describe("readable validation errors", function()
+	test("names the control and constraint when a control schema is invalid", function()
+		local schema: StoryControlsSchema = {
+			volume = {
+				type = ControlType.Slider,
+				default = 200,
+				range = NumberRange.new(0, 100),
+			},
+		}
+
+		local ok, err = pcall(function()
+			hydrateControls(schema, {})
+		end)
+
+		expect(ok).toBe(false)
+
+		local message = tostring(err)
+		expect(message).toMatch('control "volume" %(Slider%)')
+		expect(message).toMatch('default value "200" must be a number within the range %[0, 100%]')
+		expect(message).never.toMatch("<cyclic>")
+		expect(message).never.toMatch("input did not match")
+	end)
+
+	test("names the control when a supplied control value has an unsupported type", function()
+		local schema: StoryControlsSchema = {
+			greeting = {
+				type = ControlType.String,
+			},
+		}
+		local controls: unknown = {
+			greeting = Vector3.new(1, 2, 3),
+		}
+
+		local ok, err = pcall(function()
+			hydrateControls(schema, controls :: StoryControls)
+		end)
+
+		expect(ok).toBe(false)
+
+		local message = tostring(err)
+		expect(message).toMatch('Invalid value for control "greeting"')
+		expect(message).toMatch("got Vector3")
+		expect(message).never.toMatch("<cyclic>")
+		expect(message).never.toMatch("input did not match")
+	end)
+
+	test("pinpoints the bad element when a supplied array control value contains an invalid item", function()
+		local schema: StoryControlsSchema = {
+			greeting = {
+				type = ControlType.String,
+			},
+		}
+		local controls: unknown = {
+			greeting = { "ok" :: unknown, Vector3.new(1, 2, 3) },
+		}
+
+		local ok, err = pcall(function()
+			hydrateControls(schema, controls :: StoryControls)
+		end)
+
+		expect(ok).toBe(false)
+
+		local message = tostring(err)
+		expect(message).toMatch('Invalid value for control "greeting"')
+		expect(message).toMatch("%[2%]")
+		expect(message).toMatch("got Vector3")
+		expect(message).never.toMatch("<cyclic>")
+	end)
+end)
