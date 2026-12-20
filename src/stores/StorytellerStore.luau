@@ -77,13 +77,13 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 	local getStorybookModules, setStorybookModules = Charm.signal<<{ ModuleScript }>>({})
 	self.getStorybookModules = getStorybookModules
 
-	--[=[
+	--[[
 		`Charm.observe` tracks a table by its keys. Observing the module lists
 		directly would track them by index, so a module added or removed
 		anywhere but the end would start or stop work for whichever module
 		shifted into that index. Keying by module ties that work to the module
 		itself.
-	]=]
+	]]
 	local function toModuleSet(getModules: () -> { ModuleScript }): () -> { [ModuleScript]: true }
 		return Charm.computed(function()
 			local set: { [ModuleScript]: true } = {}
