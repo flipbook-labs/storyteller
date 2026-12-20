@@ -16,6 +16,7 @@ local afterEach = JestGlobals.afterEach
 type DescribeEach = <T>(cases: { T }) -> (name: string, fn: (case: T) -> ()) -> ()
 local describeEach = (describe.each :: unknown) :: DescribeEach
 
+type LoadedStorybook = types.LoadedStorybook
 type StoryRequest = StoryModuleRecordStore.StoryRequest
 type StoryModuleRequestPriority = StoryModuleRequestPriority.StoryModuleRequestPriority
 type StorytellerStore = StorytellerStore.StorytellerStore
@@ -153,14 +154,6 @@ local function buildSimulatedDataModel(
 	return root, storyModules
 end
 
-local function createStorybook(): types.LoadedStorybook
-	return {
-		name = "BenchStorybook",
-		source = Instance.new("ModuleScript"),
-		storyRoots = {},
-	}
-end
-
 local function countRecords(currentStore: StorytellerStore, storyModules: { ModuleScript }): number
 	local count = 0
 	for _, recordsForStorybook in currentStore.getStoryModuleRecords() do
@@ -216,7 +209,11 @@ describeEach({
 
 	test("resolves requested records within budgeted frames", function()
 		local root, storyModules = buildSimulatedDataModel(scale.instances, scale.stories)
-		local storybook = createStorybook()
+		local storybook: LoadedStorybook = {
+			name = "BenchStorybook",
+			source = Instance.new("ModuleScript"),
+			storyRoots = {},
+		}
 
 		store = StorytellerStore.new(root)
 		store.start()
@@ -270,7 +267,11 @@ end)
 
 test("loads every Story from multi-Story modules", function()
 	local root, storyModules = buildSimulatedDataModel(10000, 500, MULTI_STORY_SOURCE)
-	local storybook = createStorybook()
+	local storybook: LoadedStorybook = {
+		name = "BenchStorybook",
+		source = Instance.new("ModuleScript"),
+		storyRoots = {},
+	}
 
 	store = StorytellerStore.new(root)
 	store.start()
@@ -307,7 +308,11 @@ end, TIMEOUT_MS)
 
 test("interactive requests are serviced ahead of background backlog", function()
 	local root, storyModules = buildSimulatedDataModel(5000, 300)
-	local storybook = createStorybook()
+	local storybook: LoadedStorybook = {
+		name = "BenchStorybook",
+		source = Instance.new("ModuleScript"),
+		storyRoots = {},
+	}
 
 	store = StorytellerStore.new(root)
 	store.start()
@@ -404,7 +409,11 @@ end, TIMEOUT_MS)
 
 test("republishes a single edited story at scale without reloading siblings", function()
 	local root, storyModules = buildSimulatedDataModel(10000, 500, COUNTING_STORY_SOURCE)
-	local storybook = createStorybook()
+	local storybook: LoadedStorybook = {
+		name = "BenchStorybook",
+		source = Instance.new("ModuleScript"),
+		storyRoots = {},
+	}
 
 	store = StorytellerStore.new(root)
 	store.start()
@@ -491,7 +500,11 @@ test("invalidates every dependent story when a shared dependency changes", funct
 		table.insert(storyModules, storyModule)
 	end
 
-	local storybook = createStorybook()
+	local storybook: LoadedStorybook = {
+		name = "BenchStorybook",
+		source = Instance.new("ModuleScript"),
+		storyRoots = {},
+	}
 
 	store = StorytellerStore.new(root)
 	store.start()
@@ -618,7 +631,11 @@ end
 
 test("loads a heavy dependency corpus lazily with fast selection", function()
 	local root, storyModules = buildHeavyCorpus(200, 10, 30)
-	local storybook = createStorybook()
+	local storybook: LoadedStorybook = {
+		name = "BenchStorybook",
+		source = Instance.new("ModuleScript"),
+		storyRoots = {},
+	}
 
 	store = StorytellerStore.new(root)
 	store.start()

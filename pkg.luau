@@ -35,9 +35,10 @@ return {
 		},
 		dev_dependencies = {
 			["code-quality"] = {
-				rev = "v0.8.0",
+				rev = "v0.10.0",
 				sourceKind = "github",
 				source = "https://github.com/flipbook-labs/code-quality",
+				target = "workspace/code-quality",
 			},
 			["agent-skills"] = {
 				rev = "v0.9.0",

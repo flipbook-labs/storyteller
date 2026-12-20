@@ -14,7 +14,9 @@ type StoryRenderer<T> = types.StoryRenderer<T>
 	based off the Story’s properties.
 
 	Each renderer is given its own file so that it’s easy to add on new UI
-	libraries in the future. See [Story Renderer Spec](https://www.notion.so/Story-Renderer-Spec-4260feeab4574ad68f87006dee57cf75?pvs=21) for more details.
+	libraries in the future. See
+	[Story Renderer Spec](https://www.notion.so/Story-Renderer-Spec-4260feeab4574ad68f87006dee57cf75?pvs=21)
+	for more details.
 
 	@tag Rendering
 	@tag Story

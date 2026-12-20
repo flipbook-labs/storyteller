@@ -6,15 +6,6 @@ local createOptInSink = require("./createOptInSink")
 local expect = JestGlobals.expect
 local test = JestGlobals.test
 
-local function createRecord(message: string): Archivist.LogRecord
-	return {
-		timestamp = 0,
-		level = "Info",
-		name = "Test",
-		args = table.pack(message),
-	}
-end
-
 test("forwards records only while enabled, checking on every write", function()
 	local received: { string } = {}
 	local inner = Archivist.createCallbackSink(function(record)
@@ -26,11 +17,32 @@ test("forwards records only while enabled, checking on every write", function()
 		return isEnabled
 	end)
 
-	sink.write({ createRecord("before") })
+	sink.write({
+		{
+			timestamp = 0,
+			level = "Info",
+			name = "Test",
+			args = table.pack("before"),
+		},
+	})
 	isEnabled = true
-	sink.write({ createRecord("during") })
+	sink.write({
+		{
+			timestamp = 0,
+			level = "Info",
+			name = "Test",
+			args = table.pack("during"),
+		},
+	})
 	isEnabled = false
-	sink.write({ createRecord("after") })
+	sink.write({
+		{
+			timestamp = 0,
+			level = "Info",
+			name = "Test",
+			args = table.pack("after"),
+		},
+	})
 
 	expect(received).toEqual({ "during" })
 end)
