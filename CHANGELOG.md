@@ -2,6 +2,26 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.17.0
+
+Features 1 · Fixes 2 · Internal 2
+
+### Features
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.png" alt="Controls" height="18" align="texttop" /></picture> Support UI Labs `Color3` and `Object` controls, including plain `Color3` and primitive values mixed with UI Labs controls. ([#256](https://github.com/flipbook-labs/storyteller/pull/256))
+
+### Fixes
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-light.png" alt="Discovery" height="18" align="texttop" /></picture> Pick up Storybooks added or removed while Storyteller is running. ([#255](https://github.com/flipbook-labs/storyteller/pull/255))
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.png" alt="Controls" height="18" align="texttop" /></picture> Pass `false` to a story when a Boolean control that defaults to `true` is turned off. ([#251](https://github.com/flipbook-labs/storyteller/pull/251))
+
+### Internal
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.png" alt="Tooling" height="18" align="texttop" /></picture> Remove the `unused_variable` lint ignores, so the rule checks every file again. ([#249](https://github.com/flipbook-labs/storyteller/pull/249))
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-storybooks-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-storybooks-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-storybooks-light.png" alt="Storybooks" height="18" align="texttop" /></picture> Add a UI Labs fixture that tests how Storyteller renders each kind of UI Labs story and control. ([#252](https://github.com/flipbook-labs/storyteller/pull/252))
+
 ## v1.16.0
 
 Changes 1 · Internal 2
