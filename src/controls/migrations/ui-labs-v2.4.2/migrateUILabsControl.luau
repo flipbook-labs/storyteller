@@ -14,6 +14,7 @@ type BooleanControl = ControlTypes.BooleanControl
 type SelectControl = ControlTypes.SelectControl
 type SliderControl = ControlTypes.SliderControl
 type ColorControl = ControlTypes.ColorControl
+type ObjectControl = ControlTypes.ObjectControl
 
 local function migrateUILabsControl(control: UILabsControl): StoryControl?
 	if control.Type == "String" then
@@ -58,6 +59,12 @@ local function migrateUILabsControl(control: UILabsControl): StoryControl?
 			step = control.Step,
 		}
 		return migrated
+	elseif control.Type == "Color3" then
+		local migrated: ColorControl = {
+			type = ControlType.Color,
+			default = control.ControlValue,
+		}
+		return migrated
 	elseif control.Type == "RGBA" then
 		local migrated: ColorControl = {
 			type = ControlType.Color,
@@ -65,7 +72,11 @@ local function migrateUILabsControl(control: UILabsControl): StoryControl?
 		}
 		return migrated
 	elseif control.Type == "Object" then
-		return nil
+		local migrated: ObjectControl = {
+			type = ControlType.Object,
+			default = control.ControlValue,
+		}
+		return migrated
 	end
 	return nil
 end

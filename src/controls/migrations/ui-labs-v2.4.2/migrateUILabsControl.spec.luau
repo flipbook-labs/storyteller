@@ -151,10 +151,36 @@ describe("UILabs.EnumList", function()
 	end)
 end)
 
+describe("UILabs.Datatype.Color3", function()
+	test("maps to ControlType.Color", function()
+		local color = Color3.fromRGB(255, 0, 200)
+		local control = toUILabsControl(UILabs.Datatype.Color3(color))
+
+		expect(migrateUILabsControl(control)).toMatchObject({
+			type = ControlType.Color,
+			default = color,
+		})
+	end)
+end)
+
 describe("UILabs.Object", function()
-	test("maps to nothing for now", function()
+	test("maps to ControlType.Object with no default", function()
 		local control = toUILabsControl(UILabs.Object("ModuleScript"))
-		expect(migrateUILabsControl(control)).toBeUndefined()
+
+		expect(migrateUILabsControl(control)).toEqual({
+			type = ControlType.Object,
+			default = nil,
+		})
+	end)
+
+	test("preserves the default instance", function()
+		local folder = Instance.new("Folder")
+		local control = toUILabsControl(UILabs.Object("Folder", folder))
+
+		expect(migrateUILabsControl(control)).toEqual({
+			type = ControlType.Object,
+			default = folder,
+		})
 	end)
 end)
 
