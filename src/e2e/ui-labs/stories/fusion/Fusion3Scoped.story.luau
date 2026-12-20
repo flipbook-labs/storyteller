@@ -1,22 +1,31 @@
 local Fusion = require("@pkg/Fusion3")
 
--- Fusion 0.3 creates its objects inside a scope. UI Labs makes the story's
--- scope from the tables in `scoped` and passes it as `props.scope`, with each
--- control as a Value made in that scope.
+local components = {
+	Probe = function(scope: Fusion.Scope<typeof(Fusion)>, props: { target: GuiObject, text: Fusion.UsedAs<string> })
+		return scope:New("TextLabel")({
+			AutomaticSize = Enum.AutomaticSize.XY,
+			Parent = props.target,
+			Text = props.text,
+			TextSize = 16,
+		})
+	end,
+}
+
+-- Fusion 0.3 creates its objects inside a scope. UI Labs builds `props.scope`
+-- from `Fusion` and any extra tables in `scoped`, with each control as a Value
+-- made in that scope.
 return {
 	fusion = Fusion,
-	scoped = { Fusion },
+	scoped = { components },
 	controls = {
 		label = "Hello",
 	},
 	story = function(props)
-		return props.scope:New("TextLabel")({
-			AutomaticSize = Enum.AutomaticSize.XY,
-			Parent = props.target,
-			Text = props.scope:Computed(function(use)
+		props.scope:Probe({
+			target = props.target,
+			text = props.scope:Computed(function(use)
 				return use(props.controls.label)
 			end),
-			TextSize = 16,
 		})
 	end,
 }
