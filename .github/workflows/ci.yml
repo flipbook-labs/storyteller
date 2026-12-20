@@ -83,3 +83,43 @@ jobs:
 
       - name: Run Luau analysis
         run: lute run analyze --include-build
+
+  api-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          # The diff checks out the latest release tag to compare against, so it
+          # needs the tags and the history behind them.
+          fetch-depth: 0
+
+      - uses: CompeyDev/setup-rokit@v0.2.1
+        with:
+          version: v1.2.0
+
+      - name: Install Packages
+        run: lute run install
+
+      - name: Test
+        run: lute test .lute/lib/api-diff
+
+      - name: Diff Public API
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          # A pull request from a fork gets a read-only token, so its report
+          # goes to the job summary only.
+          IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
+        run: |
+          set -euo pipefail
+          if [ "$IS_FORK" = "true" ]; then
+            lute run api-diff --markdown-out "$GITHUB_STEP_SUMMARY"
+          else
+            lute run api-diff --markdown-out "$GITHUB_STEP_SUMMARY" --repo "$REPO" --pr "$PR_NUMBER"
+          fi

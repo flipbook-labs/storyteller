@@ -1,0 +1,188 @@
+local enums = require("./enums")
+local types = require("./types")
+
+local TypePackTag = enums.TypePackTag
+local TypeTag = enums.TypeTag
+
+local formatType: (expr: types.TypeExpr) -> string
+local formatTypePack: (pack: types.TypePackExpr, isReturn: boolean) -> string
+
+local function needsGroupInOptional(expr: types.TypeExpr): boolean
+	return expr.tag == TypeTag.Union or expr.tag == TypeTag.Intersection or expr.tag == TypeTag.Function
+end
+
+local function needsGroupInCompound(expr: types.TypeExpr, parentTag: types.TypeTag): boolean
+	if expr.tag == TypeTag.Function then
+		return true
+	end
+	if parentTag == TypeTag.Intersection and expr.tag == TypeTag.Union then
+		return true
+	end
+	return false
+end
+
+local function formatGenerics(generics: { types.GenericParam }?): string
+	if not generics or #generics == 0 then
+		return ""
+	end
+
+	local parts: { string } = {}
+	for _, param in generics do
+		local entry = if param.isPack then `{param.name}...` else param.name
+		if param.default then
+			entry = `{entry} = {formatType(param.default)}`
+		end
+		table.insert(parts, entry)
+	end
+
+	return `<{table.concat(parts, ", ")}>`
+end
+
+local function formatReference(expr: types.TypeExpr): string
+	local base = expr.name or "unknown"
+	if expr.prefix then
+		base = `{expr.prefix}.{base}`
+	end
+
+	if expr.parameters and #expr.parameters > 0 then
+		local args: { string } = {}
+		for _, param in expr.parameters do
+			table.insert(args, formatType(param))
+		end
+		return `{base}<{table.concat(args, ", ")}>`
+	end
+
+	return base
+end
+
+local function formatSingleton(expr: types.TypeExpr): string
+	if typeof(expr.value) == "string" then
+		local escaped = expr.value:gsub("\\", "\\\\"):gsub('"', '\\"')
+		return `"{escaped}"`
+	end
+	return `{expr.value}`
+end
+
+local function formatTable(expr: types.TypeExpr): string
+	local entries: { string } = {}
+
+	if expr.indexer then
+		local prefix = if expr.indexer.access then `{expr.indexer.access} ` else ""
+		table.insert(entries, `{prefix}[{formatType(expr.indexer.key)}]: {formatType(expr.indexer.value)}`)
+	end
+
+	if expr.properties then
+		local keys: { string } = {}
+		for key in expr.properties do
+			table.insert(keys, key)
+		end
+		table.sort(keys)
+
+		for _, key in keys do
+			local prop = expr.properties[key]
+			local prefix = if prop.access then `{prop.access} ` else ""
+			local keyText = if key:match("^[%a_][%w_]*$") then key else `["{key}"]`
+			table.insert(entries, `{prefix}{keyText}: {formatType(prop.type)}`)
+		end
+	end
+
+	if #entries == 0 then
+		return "{}"
+	end
+	return `\{ {table.concat(entries, ", ")} \}`
+end
+
+local function formatFunction(expr: types.TypeExpr): string
+	local genericsText = formatGenerics(expr.generics)
+	local params: { string } = {}
+
+	if expr.params then
+		for _, param in expr.params do
+			local typeText = formatType(param.type)
+			if param.name then
+				table.insert(params, `{param.name}: {typeText}`)
+			else
+				table.insert(params, typeText)
+			end
+		end
+	end
+
+	if expr.vararg then
+		table.insert(params, formatTypePack(expr.vararg, false))
+	end
+
+	local returnText = if expr.returns then formatTypePack(expr.returns, true) else "()"
+	return `{genericsText}({table.concat(params, ", ")}) -> {returnText}`
+end
+
+formatTypePack = function(pack: types.TypePackExpr, isReturn: boolean): string
+	if pack.tag == TypePackTag.Variadic then
+		local inner = if pack.type then formatType(pack.type) else "unknown"
+		return `...{inner}`
+	end
+	if pack.tag == TypePackTag.Generic then
+		return `{pack.name or "T"}...`
+	end
+
+	local parts: { string } = {}
+	if pack.types then
+		for _, item in pack.types do
+			table.insert(parts, formatType(item))
+		end
+	end
+	if pack.tail then
+		table.insert(parts, formatTypePack(pack.tail, false))
+	end
+
+	if isReturn and #parts == 1 and not pack.tail then
+		local onlyType = if pack.types then pack.types[1] else nil
+		if onlyType and onlyType.tag ~= TypeTag.Function then
+			return parts[1]
+		end
+	end
+
+	return `({table.concat(parts, ", ")})`
+end
+
+formatType = function(expr: types.TypeExpr): string
+	if expr.tag == TypeTag.Reference then
+		return formatReference(expr)
+	elseif expr.tag == TypeTag.Singleton then
+		return formatSingleton(expr)
+	elseif expr.tag == TypeTag.Optional then
+		if not expr.inner then
+			return "nil"
+		end
+		local innerText = formatType(expr.inner)
+		if needsGroupInOptional(expr.inner) then
+			return `({innerText})?`
+		end
+		return `{innerText}?`
+	elseif expr.tag == TypeTag.Union or expr.tag == TypeTag.Intersection then
+		local sep = if expr.tag == TypeTag.Union then " | " else " & "
+		local parts: { string } = {}
+		if expr.members then
+			for _, member in expr.members do
+				local text = formatType(member)
+				if needsGroupInCompound(member, expr.tag) then
+					text = `({text})`
+				end
+				table.insert(parts, text)
+			end
+		end
+		return table.concat(parts, sep)
+	elseif expr.tag == TypeTag.Array then
+		local accessPrefix = if expr.access then `{expr.access} ` else ""
+		local inner = if expr.inner then formatType(expr.inner) else "unknown"
+		return `\{ {accessPrefix}{inner} \}`
+	elseif expr.tag == TypeTag.Table then
+		return formatTable(expr)
+	elseif expr.tag == TypeTag.Function then
+		return formatFunction(expr)
+	elseif expr.tag == TypeTag.Typeof then
+		return `typeof({expr.raw or ""})`
+	end
+	return expr.raw or "unknown"
+end
+
+return formatType

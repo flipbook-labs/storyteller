@@ -1,0 +1,131 @@
+local assert = require("@std/test/assert")
+local parser = require("@std/syntax/parser")
+local syntaxTypes = require("@std/syntax/types")
+local test = require("@std/test")
+
+local extractTypesFromSource = require("./extractTypesFromSource")
+local parseTypeNode = require("./parseTypeNode")
+local types = require("./types")
+
+local function resolveFixtureModule(specifier: string, _fromPath: string): string?
+	if specifier == "@self/types" then
+		return "src/types.luau"
+	elseif specifier == "@self/controls/ControlTypes" then
+		return "src/controls/ControlTypes.luau"
+	end
+	return nil
+end
+
+test.suite("extractTypesFromSource", function(suite)
+	suite:case("follows re-exported type aliases across modules and preserves generics", function()
+		local files: { [string]: string } = {
+			["src/init.luau"] = [[
+local types = require("@self/types")
+
+export type Story<T> = types.Story<T>
+export type Storybook = types.Storybook
+
+return {}
+]],
+			["src/types.luau"] = [[
+type MapStoryFn = (story: unknown) -> unknown
+
+export type Story<T> = {
+	story: T,
+	name: string?,
+}
+
+export type Storybook = {
+	storyRoots: { Instance },
+	mapStory: MapStoryFn?,
+}
+
+return {}
+]],
+		}
+		local lookup: types.SourceLookup = {
+			readFile = function(filePath: string): string?
+				return files[filePath]
+			end,
+			resolveModule = resolveFixtureModule,
+		}
+
+		local extracted, warnings = extractTypesFromSource("src/init.luau", lookup)
+
+		assert.eq(#warnings, 0)
+		assert.that(extracted.Story ~= nil)
+		assert.eq(#extracted.Story.generics, 1)
+		assert.eq(extracted.Story.generics[1].name, "T")
+		assert.eq(extracted.Story.signature, "{ name: string?, story: T }")
+
+		assert.that(extracted.Storybook ~= nil)
+		assert.eq(
+			extracted.Storybook.signature,
+			"{ mapStory: ((story: unknown) -> unknown)?, storyRoots: { Instance } }"
+		)
+	end)
+
+	suite:case("resolves typeof aliases through the typeof resolver callback", function()
+		local files: { [string]: string } = {
+			["src/init.luau"] = [[
+local ControlTypes = require("@self/controls/ControlTypes")
+
+export type BooleanControl = ControlTypes.BooleanControl
+
+return {}
+]],
+			["src/controls/ControlTypes.luau"] = [[
+local BooleanControl = {}
+export type BooleanControl = typeof(BooleanControl)
+return {}
+]],
+		}
+		local lookup: types.SourceLookup = {
+			readFile = function(filePath: string): string?
+				return files[filePath]
+			end,
+			resolveModule = resolveFixtureModule,
+			resolveTypeof = function(modulePath: string, expressionName: string): types.TypeExpr?
+				if modulePath == "src/controls/ControlTypes.luau" and expressionName == "BooleanControl" then
+					local parsed = parser.parse('type T = { default: boolean?, type: "Boolean" }')
+					local stmt = parsed.root.statements[1] :: syntaxTypes.CstStatTypeAlias
+					return parseTypeNode(stmt.type)
+				end
+				return nil
+			end,
+		}
+
+		local extracted, warnings = extractTypesFromSource("src/init.luau", lookup)
+
+		assert.eq(#warnings, 0)
+		assert.that(extracted.BooleanControl ~= nil)
+		assert.eq(extracted.BooleanControl.signature, '{ default: boolean?, type: "Boolean" }')
+	end)
+
+	suite:case("emits a warning when a typeof alias cannot be resolved", function()
+		local files: { [string]: string } = {
+			["src/init.luau"] = [[
+local ControlTypes = require("@self/controls/ControlTypes")
+export type BooleanControl = ControlTypes.BooleanControl
+return {}
+]],
+			["src/controls/ControlTypes.luau"] = [[
+local BooleanControl = {}
+export type BooleanControl = typeof(BooleanControl)
+return {}
+]],
+		}
+		local lookup: types.SourceLookup = {
+			readFile = function(filePath: string): string?
+				return files[filePath]
+			end,
+			resolveModule = resolveFixtureModule,
+		}
+
+		local extracted, warnings = extractTypesFromSource("src/init.luau", lookup)
+
+		assert.that(extracted.BooleanControl ~= nil)
+		assert.eq(#warnings, 1)
+		assert.eq(warnings[1].exportName, "BooleanControl")
+	end)
+end)

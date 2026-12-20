@@ -1,0 +1,318 @@
+local assert = require("@std/test/assert")
+local parser = require("@std/syntax/parser")
+local syntaxTypes = require("@std/syntax/types")
+local test = require("@std/test")
+
+local diffApiSurfaces = require("./diffApiSurfaces")
+local enums = require("./enums")
+local formatType = require("./formatType")
+local parseTypeNode = require("./parseTypeNode")
+local types = require("./types")
+
+local BumpKind = enums.BumpKind
+local ChangeKind = enums.ChangeKind
+local Severity = enums.Severity
+
+local function parseTypeText(typeText: string): types.TypeExpr
+	local result = parser.parse(`type T = {typeText}`)
+	local stmt = result.root.statements[1] :: syntaxTypes.CstStatTypeAlias
+	return parseTypeNode(stmt.type)
+end
+
+local function makeSurface(
+	ref: string,
+	valueSigs: { [string]: string },
+	typeSigs: { [string]: { generics: { string }?, body: string } }
+): types.ApiSurface
+	local values: { [string]: types.ValueExport } = {}
+	for name, sig in valueSigs do
+		local expr = parseTypeText(sig)
+		values[name] = {
+			name = name,
+			type = expr,
+			signature = formatType(expr),
+		}
+	end
+
+	local exportedTypes: { [string]: types.TypeExport } = {}
+	for name, spec in typeSigs do
+		local expr = parseTypeText(spec.body)
+		local generics: { types.GenericParam } = {}
+		if spec.generics then
+			for _, g in spec.generics do
+				table.insert(generics, {
+					name = g,
+					isPack = false,
+				})
+			end
+		end
+		exportedTypes[name] = {
+			name = name,
+			generics = generics,
+			type = expr,
+			signature = formatType(expr),
+		}
+	end
+
+	return {
+		schemaVersion = 1,
+		entryModule = "src/init.luau",
+		ref = ref,
+		values = values,
+		types = exportedTypes,
+		warnings = {},
+	}
+end
+
+test.suite("diffApiSurfaces practical semver rules", function(suite)
+	suite:case("reports no changes and bump none when surfaces match", function()
+		local base = makeSurface("v1.17.0", {
+			isStoryModule = "(instance: Instance) -> boolean",
+		}, {
+			StudioTheme = { body = '"Light" | "Dark"' },
+		})
+		local head = makeSurface("HEAD", {
+			isStoryModule = "(instance: Instance) -> boolean",
+		}, {
+			StudioTheme = { body = "'Dark' | 'Light'" },
+		})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.recommendedBump, BumpKind.None)
+		assert.eq(report.hasBreakingChanges, false)
+		assert.eq(#report.changes, 0)
+	end)
+
+	suite:case("treats removed value and type exports as breaking", function()
+		local base = makeSurface("v1.17.0", {
+			render = "(container: Instance) -> ()",
+			isStoryModule = "(instance: Instance) -> boolean",
+		}, {
+			StoryRenderer = { body = "{ mount: () -> () }" },
+		})
+		local head = makeSurface("HEAD", {
+			render = "(container: Instance) -> ()",
+		}, {})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.recommendedBump, BumpKind.Major)
+		assert.eq(report.hasBreakingChanges, true)
+		assert.eq(#report.changes, 2)
+		for _, change in report.changes do
+			assert.eq(change.severity, Severity.Breaking)
+			assert.eq(change.changeKind, ChangeKind.Removed)
+		end
+	end)
+
+	suite:case("treats added value and type exports as additive", function()
+		local base = makeSurface("v1.17.0", {}, {})
+		local head = makeSurface("HEAD", {
+			loadStories = "(module: ModuleScript) -> ()",
+		}, {
+			StoryRequest = { body = "{ storyModule: ModuleScript }" },
+		})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.recommendedBump, BumpKind.Minor)
+		assert.eq(report.hasBreakingChanges, false)
+		assert.eq(#report.changes, 2)
+		for _, change in report.changes do
+			assert.eq(change.severity, Severity.Additive)
+			assert.eq(change.changeKind, ChangeKind.Added)
+		end
+	end)
+
+	suite:case("classifies optional table field additions as additive and required additions as breaking", function()
+		local base = makeSurface("v1.17.0", {}, {
+			Story = {
+				generics = { "T" },
+				body = "{ story: T, name: string? }",
+			},
+		})
+		local additiveHead = makeSurface("HEAD", {}, {
+			Story = {
+				generics = { "T" },
+				body = "{ story: T, name: string?, summary: string? }",
+			},
+		})
+		local breakingHead = makeSurface("HEAD", {}, {
+			Story = {
+				generics = { "T" },
+				body = "{ story: T, name: string?, id: string }",
+			},
+		})
+
+		local additiveReport = diffApiSurfaces(base, additiveHead)
+		assert.eq(additiveReport.recommendedBump, BumpKind.Minor)
+		assert.eq(additiveReport.hasBreakingChanges, false)
+		assert.eq(#additiveReport.changes, 1)
+		assert.eq(additiveReport.changes[1].path, "Story.summary")
+		assert.eq(additiveReport.changes[1].severity, Severity.Additive)
+
+		local breakingReport = diffApiSurfaces(base, breakingHead)
+		assert.eq(breakingReport.recommendedBump, BumpKind.Major)
+		assert.eq(breakingReport.hasBreakingChanges, true)
+		assert.eq(#breakingReport.changes, 1)
+		assert.eq(breakingReport.changes[1].path, "Story.id")
+		assert.eq(breakingReport.changes[1].severity, Severity.Breaking)
+	end)
+
+	suite:case("classifies making an optional table field required or vice versa as breaking", function()
+		local base = makeSurface("v1.17.0", {}, {
+			Story = {
+				generics = { "T" },
+				body = "{ controls: StoryControlsSchema?, name: string }",
+			},
+		})
+		local madeRequired = makeSurface("HEAD", {}, {
+			Story = {
+				generics = { "T" },
+				body = "{ controls: StoryControlsSchema, name: string }",
+			},
+		})
+		local madeOptional = makeSurface("HEAD", {}, {
+			Story = {
+				generics = { "T" },
+				body = "{ controls: StoryControlsSchema?, name: string? }",
+			},
+		})
+
+		local requiredReport = diffApiSurfaces(base, madeRequired)
+		assert.eq(requiredReport.recommendedBump, BumpKind.Major)
+		assert.eq(requiredReport.hasBreakingChanges, true)
+		assert.eq(requiredReport.changes[1].path, "Story.controls")
+		assert.eq(requiredReport.changes[1].severity, Severity.Breaking)
+
+		local optionalReport = diffApiSurfaces(base, madeOptional)
+		assert.eq(optionalReport.recommendedBump, BumpKind.Major)
+		assert.eq(optionalReport.hasBreakingChanges, true)
+		assert.eq(optionalReport.changes[1].path, "Story.name")
+		assert.eq(optionalReport.changes[1].severity, Severity.Breaking)
+	end)
+
+	suite:case("applies contravariant rules to function parameters", function()
+		local base = makeSurface("v1.17.0", {
+			useStory = "(module: ModuleScript, storybook: LoadedStorybook) -> string",
+		}, {})
+
+		local addedOptional = makeSurface("HEAD", {
+			useStory = "(module: ModuleScript, storybook: LoadedStorybook, storyId: string?) -> string",
+		}, {})
+		local addedRequired = makeSurface("HEAD", {
+			useStory = "(module: ModuleScript, storybook: LoadedStorybook, storyId: string) -> string",
+		}, {})
+		local widenedParam = makeSurface("HEAD", {
+			useStory = "(module: ModuleScript | string, storybook: LoadedStorybook) -> string",
+		}, {})
+		local narrowedParam = makeSurface("HEAD", {
+			useStory = "(module: ModuleScript, storybook: LoadedStorybook) -> string",
+		}, {})
+		local baseWide = makeSurface("v1.17.0", {
+			useStory = "(module: ModuleScript | string, storybook: LoadedStorybook) -> string",
+		}, {})
+
+		local optReport = diffApiSurfaces(base, addedOptional)
+		assert.eq(optReport.recommendedBump, BumpKind.Minor)
+		assert.eq(optReport.hasBreakingChanges, false)
+
+		local reqReport = diffApiSurfaces(base, addedRequired)
+		assert.eq(reqReport.recommendedBump, BumpKind.Major)
+		assert.eq(reqReport.hasBreakingChanges, true)
+
+		local wideReport = diffApiSurfaces(base, widenedParam)
+		assert.eq(wideReport.recommendedBump, BumpKind.Minor)
+		assert.eq(wideReport.hasBreakingChanges, false)
+
+		local narrowReport = diffApiSurfaces(baseWide, narrowedParam)
+		assert.eq(narrowReport.recommendedBump, BumpKind.Major)
+		assert.eq(narrowReport.hasBreakingChanges, true)
+	end)
+
+	suite:case("applies covariant rules to function return types", function()
+		local base = makeSurface("v1.17.0", {
+			getTheme = "() -> string",
+		}, {})
+		local widenedReturn = makeSurface("HEAD", {
+			getTheme = "() -> string?",
+		}, {})
+
+		local wideBase = makeSurface("v1.17.0", {
+			getTheme = '() -> "Light" | "Dark"',
+		}, {})
+		local narrowedReturn = makeSurface("HEAD", {
+			getTheme = '() -> "Dark"',
+		}, {})
+
+		local wideReport = diffApiSurfaces(base, widenedReturn)
+		assert.eq(wideReport.recommendedBump, BumpKind.Major)
+		assert.eq(wideReport.hasBreakingChanges, true)
+
+		local narrowReport = diffApiSurfaces(wideBase, narrowedReturn)
+		assert.eq(narrowReport.recommendedBump, BumpKind.Patch)
+		assert.eq(narrowReport.hasBreakingChanges, false)
+	end)
+
+	suite:case("classifies exported union additions as additive and removals as breaking", function()
+		local base = makeSurface("v1.17.0", {}, {
+			ControlType = { body = '"Boolean" | "String"' },
+		})
+		local addedVariant = makeSurface("HEAD", {}, {
+			ControlType = { body = '"Boolean" | "String" | "Color"' },
+		})
+		local removedVariant = makeSurface("HEAD", {}, {
+			ControlType = { body = '"Boolean"' },
+		})
+
+		local addReport = diffApiSurfaces(base, addedVariant)
+		assert.eq(addReport.recommendedBump, BumpKind.Minor)
+		assert.eq(addReport.hasBreakingChanges, false)
+
+		local removeReport = diffApiSurfaces(base, removedVariant)
+		assert.eq(removeReport.recommendedBump, BumpKind.Major)
+		assert.eq(removeReport.hasBreakingChanges, true)
+	end)
+
+	suite:case("flags breaking generic parameter changes on exported types", function()
+		local base = makeSurface("v1.17.0", {}, {
+			Story = {
+				generics = { "T" },
+				body = "{ story: T }",
+			},
+		})
+		local addedRequiredGeneric = makeSurface("HEAD", {}, {
+			Story = {
+				generics = { "T", "U" },
+				body = "{ story: T }",
+			},
+		})
+
+		local report = diffApiSurfaces(base, addedRequiredGeneric)
+		assert.eq(report.recommendedBump, BumpKind.Major)
+		assert.eq(report.hasBreakingChanges, true)
+	end)
+
+	suite:case("lists a warning once when the baseline and current surfaces both have it", function()
+		local baseline = makeSurface("v1.0.0", {}, {})
+		local current = makeSurface("HEAD", {}, {})
+		local shared: types.ApiWarning = {
+			exportName = "BooleanControl",
+			message = "Could not resolve typeof(BooleanControl) in src/controls/ControlTypes.luau",
+		}
+		local onlyCurrent: types.ApiWarning = {
+			exportName = "StringControl",
+			message = "Could not resolve typeof(StringControl) in src/controls/ControlTypes.luau",
+		}
+		table.insert(baseline.warnings, shared)
+		table.insert(current.warnings, table.clone(shared))
+		table.insert(current.warnings, onlyCurrent)
+
+		local report = diffApiSurfaces(baseline, current)
+
+		assert.eq(#report.warnings, 2)
+		assert.eq(report.warnings[1].exportName, "BooleanControl")
+		assert.eq(report.warnings[2].exportName, "StringControl")
+	end)
+end)

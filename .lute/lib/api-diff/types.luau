@@ -1,0 +1,121 @@
+local enums = require("./enums")
+
+export type Severity = enums.Severity
+export type BumpKind = enums.BumpKind
+export type ChangeKind = enums.ChangeKind
+export type ExportKind = enums.ExportKind
+export type TypeTag = enums.TypeTag
+export type TypePackTag = enums.TypePackTag
+export type Variance = enums.Variance
+
+export type GenericParam = {
+	name: string,
+	isPack: boolean,
+	default: TypeExpr?,
+}
+
+export type FunctionParam = {
+	name: string?,
+	type: TypeExpr,
+}
+
+export type TableProperty = {
+	name: string,
+	access: string?,
+	type: TypeExpr,
+}
+
+export type TableIndexer = {
+	access: string?,
+	key: TypeExpr,
+	value: TypeExpr,
+}
+
+export type TypePackExpr = {
+	tag: TypePackTag,
+	types: { TypeExpr }?,
+	tail: TypePackExpr?,
+	type: TypeExpr?,
+	name: string?,
+}
+
+export type TypeExpr = {
+	tag: TypeTag,
+	prefix: string?,
+	name: string?,
+	parameters: { TypeExpr }?,
+	value: (string | boolean)?,
+	inner: TypeExpr?,
+	access: string?,
+	members: { TypeExpr }?,
+	properties: { [string]: TableProperty }?,
+	indexer: TableIndexer?,
+	generics: { GenericParam }?,
+	params: { FunctionParam }?,
+	vararg: TypePackExpr?,
+	returns: TypePackExpr?,
+	raw: string?,
+}
+
+export type ValueExport = {
+	name: string,
+	type: TypeExpr,
+	signature: string,
+}
+
+export type TypeExport = {
+	name: string,
+	generics: { GenericParam },
+	type: TypeExpr,
+	signature: string,
+}
+
+export type ApiWarning = {
+	exportName: string?,
+	message: string,
+}
+
+export type ApiSurface = {
+	schemaVersion: number,
+	entryModule: string,
+	ref: string?,
+	values: { [string]: ValueExport },
+	types: { [string]: TypeExport },
+	warnings: { ApiWarning },
+}
+
+export type ApiChange = {
+	exportKind: ExportKind,
+	changeKind: ChangeKind,
+	severity: Severity,
+	path: string,
+	message: string,
+	before: string?,
+	after: string?,
+}
+
+export type ApiDiffReport = {
+	schemaVersion: number,
+	baselineRef: string,
+	currentRef: string,
+	entryModule: string,
+	recommendedBump: BumpKind,
+	hasBreakingChanges: boolean,
+	changes: { ApiChange },
+	warnings: { ApiWarning },
+}
+
+export type ChangewriteGateResult = {
+	isAllowed: boolean,
+	matchingEntries: { string },
+}
+
+export type TypeofResolver = (modulePath: string, expression: string) -> TypeExpr?
+
+export type SourceLookup = {
+	readFile: (filePath: string) -> string?,
+	resolveModule: (specifier: string, fromPath: string) -> string?,
+	resolveTypeof: TypeofResolver?,
+}
+
+return table.freeze({})
