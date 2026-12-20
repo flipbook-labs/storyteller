@@ -56,3 +56,31 @@ test("migrates a complex UI Labs schema to Flipbook's schema", function()
 		},
 	})
 end)
+
+test("migrates Color3, Object, and plain values in the same schema", function()
+	local folder = Instance.new("Folder")
+	local background = Color3.new(1, 0, 0)
+	local foreground = Color3.new(0, 0, 1)
+
+	local schema: UILabsTypes.StoryControlsSchema = {
+		background = toUILabsControl(UILabs.Datatype.Color3(background)),
+		foreground = foreground,
+		target = toUILabsControl(UILabs.Object("Folder", folder)),
+		count = 3,
+		enabled = true,
+	}
+
+	expect(migrateUILabsControlsSchema(schema)).toEqual({
+		background = {
+			type = ControlType.Color,
+			default = background,
+		},
+		foreground = foreground,
+		target = {
+			type = ControlType.Object,
+			default = folder,
+		},
+		count = 3,
+		enabled = true,
+	})
+end)

@@ -123,7 +123,13 @@ local CASES: { [string]: Case } = {
 	},
 	Color3Control = {
 		text = "1, 0, 0 / 0, 0, 1",
-		gap = "Color3 controls",
+		update = {
+			controls = {
+				background = Color3.new(0, 1, 0),
+				foreground = Color3.new(1, 1, 0),
+			},
+			text = "0, 1, 0 / 1, 1, 0",
+		},
 	},
 	RGBAControl = {
 		text = "1, 0, 0 @ 0.5",
@@ -131,7 +137,10 @@ local CASES: { [string]: Case } = {
 	},
 	ObjectControl = {
 		text = "Workspace",
-		gap = "Object controls",
+		update = {
+			controls = { target = ReplicatedStorage },
+			text = "ReplicatedStorage",
+		},
 	},
 	ControlGroup = {
 		text = "Hello",
