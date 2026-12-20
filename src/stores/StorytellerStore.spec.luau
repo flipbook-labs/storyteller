@@ -405,6 +405,81 @@ describe("recomputing Story and Storybook modules", function()
 	end)
 end)
 
+describe("modules added or removed while the store runs", function()
+	local storybookSource = [[
+		return {
+			storyRoots = { script.Parent },
+		}
+	]]
+
+	local function addStorybook(parent: Instance, name: string): ModuleScript
+		local storybookModule = Instance.new("ModuleScript")
+		storybookModule.Name = `{name}.storybook`
+		storybookModule.Source = storybookSource
+		storybookModule.Parent = parent
+		return storybookModule
+	end
+
+	local function getLoadedSources(): { ModuleScript }
+		local sources: { ModuleScript } = {}
+		for _, storybook in store.getLoadedStorybooks() do
+			table.insert(sources, storybook.source)
+		end
+		return sources
+	end
+
+	-- Discovery lists modules in DataModel order, so a module added to an
+	-- earlier folder lands in the middle of the list rather than at its end.
+	test("loads a Storybook added in the middle of the list", function()
+		local root = new("Folder")
+		local first = new("Folder", { Parent = root })
+		local second = new("Folder", { Parent = root })
+		addStorybook(first, "First")
+		local lastStorybook = addStorybook(second, "Last")
+
+		store = StorytellerStore.new(root)
+		store.start()
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(2)
+		end)
+
+		local addedStorybook = addStorybook(first, "Added")
+
+		waitFor(function()
+			local sources = getLoadedSources()
+			expect(#sources).toBe(3)
+			expect(table.find(sources, addedStorybook)).toBeDefined()
+			expect(table.find(sources, lastStorybook)).toBeDefined()
+		end)
+	end)
+
+	-- The middle of three modules is never at either end of the list, so
+	-- this holds whichever order discovery lists them in.
+	test("unloads the Storybook that was removed and keeps the rest", function()
+		local root = new("Folder")
+		local firstStorybook = addStorybook(new("Folder", { Parent = root }), "First")
+		local middleStorybook = addStorybook(new("Folder", { Parent = root }), "Middle")
+		local lastStorybook = addStorybook(new("Folder", { Parent = root }), "Last")
+
+		store = StorytellerStore.new(root)
+		store.start()
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(3)
+		end)
+
+		middleStorybook.Parent = nil
+
+		waitFor(function()
+			local sources = getLoadedSources()
+			expect(#sources).toBe(2)
+			expect(table.find(sources, firstStorybook)).toBeDefined()
+			expect(table.find(sources, lastStorybook)).toBeDefined()
+		end)
+	end)
+end)
+
 describe("user journeys", function()
 	-- This captures a common user journey where a blank ModuleScript is
 	-- inserted by the user, renamed to "Foo.storybook," and then filled out
