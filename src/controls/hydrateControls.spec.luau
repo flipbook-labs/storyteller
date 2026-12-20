@@ -328,6 +328,34 @@ describe("Boolean", function()
 			isDisabled = true,
 		})
 	end)
+
+	test("passes false when the control defaults to true", function()
+		local schema: StoryControlsSchema = {
+			isEnabled = {
+				type = ControlType.Boolean,
+				default = true,
+			},
+		}
+
+		local hydrated = hydrateControls(schema, {
+			isEnabled = false,
+		})
+
+		expect(hydrated.isEnabled).toBe(false)
+	end)
+
+	test("uses a default of true when no control value is set", function()
+		local schema: StoryControlsSchema = {
+			isEnabled = {
+				type = ControlType.Boolean,
+				default = true,
+			},
+		}
+
+		local hydrated = hydrateControls(schema, {})
+
+		expect(hydrated.isEnabled).toBe(true)
+	end)
 end)
 
 describe("Number", function()
