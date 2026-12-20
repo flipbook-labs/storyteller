@@ -8,7 +8,9 @@ local create = Vide.create
 local function section(text: string)
 	return function()
 		return create("TextLabel")({
+			AutomaticSize = Enum.AutomaticSize.XY,
 			Text = text,
+			TextSize = 16,
 		})
 	end
 end
@@ -21,7 +23,8 @@ return {
 	},
 	story = function(props)
 		return create("Frame")({
-			Vide.switch(props.controls.section)({
+			AutomaticSize = Enum.AutomaticSize.XY,
+			[1] = Vide.switch(props.controls.section)({
 				Hello = section("Hello"),
 				Bye = section("Bye"),
 			}),

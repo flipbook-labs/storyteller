@@ -6,7 +6,9 @@ return {
 	},
 	render = function(props)
 		local label = Instance.new("TextLabel")
+		label.AutomaticSize = Enum.AutomaticSize.XY
 		label.Text = props.controls.label
+		label.TextSize = 16
 		label.Parent = props.target
 
 		local unsubscribe = props.subscribe(function(values)

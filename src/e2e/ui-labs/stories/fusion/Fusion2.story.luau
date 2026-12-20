@@ -11,10 +11,12 @@ return {
 	},
 	story = function(props)
 		return New("TextLabel")({
+			AutomaticSize = Enum.AutomaticSize.XY,
 			Parent = props.target,
 			Text = Computed(function()
 				return props.controls.label:get()
 			end),
+			TextSize = 16,
 		})
 	end,
 }

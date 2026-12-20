@@ -5,7 +5,9 @@ local function ReactProbe(props: {
 	text: string,
 })
 	return React.createElement("TextLabel", {
+		AutomaticSize = Enum.AutomaticSize.XY,
 		Text = props.text,
+		TextSize = 16,
 	})
 end
 
