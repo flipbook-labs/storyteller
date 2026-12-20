@@ -28,7 +28,7 @@ do
 end
 
 do
-	local CodeQuality = require("@lpm/code-quality@v0.8.0")
+	local CodeQuality = require("@lpm/code-quality@v0.10.0")
 	local FlipbookBatteries = require("@lpm/flipbook-batteries@v0.14.0")
 
 	local run = FlipbookBatteries.run

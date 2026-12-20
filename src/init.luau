@@ -8,7 +8,8 @@ local types = require("@self/types")
 
 	The API for this package focuses around the following areas:
 
-	1. **Validation** for the [Story](/docs/reference/story-format#story) format and [Storybook](/docs/reference/story-format#storybook) format
+	1. **Validation** for the [Story](/docs/reference/story-format#story) format and
+	   [Storybook](/docs/reference/story-format#storybook) format
 	2. **Discovery** of valid ModuleScripts with `.story` and `.storybook` extensions
 	3. **Loading** of Stories and Storybooks into a sandbox with cacheless module requiring
 	4. **Rendering** stories into a container with lifecycle callbacks for updating and unmounting
