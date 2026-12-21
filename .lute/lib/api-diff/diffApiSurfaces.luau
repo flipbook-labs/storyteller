@@ -17,6 +17,27 @@ local function getSortedKeys<T>(map: { [string]: T }): { string }
 	return keys
 end
 
+--[[
+	Comparing an export needs its type from both sides. When one side couldn't
+	resolve it, the export would look removed, added, or changed even if nobody
+	touched it. So an export with a warning on either side isn't compared.
+]]
+local function isComparable(
+	baseline: types.ApiSurface,
+	current: types.ApiSurface,
+	exportKind: types.ExportKind,
+	name: string
+): boolean
+	for _, warningList in { baseline.warnings, current.warnings } do
+		for _, warning in warningList do
+			if warning.exportKind == exportKind and (warning.exportName == nil or warning.exportName == name) then
+				return false
+			end
+		end
+	end
+	return true
+end
+
 local function computeBump(changes: { types.ApiChange }): (types.BumpKind, boolean)
 	local hasBreaking = false
 	local hasAdditive = false
@@ -46,6 +67,9 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 	local changes: { types.ApiChange } = {}
 
 	for _, name in getSortedKeys(baseline.values) do
+		if not isComparable(baseline, current, ExportKind.Value, name) then
+			continue
+		end
 		local oldExport = baseline.values[name]
 		local newExport = current.values[name]
 		if not newExport then
@@ -63,6 +87,9 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 	end
 
 	for _, name in getSortedKeys(current.values) do
+		if not isComparable(baseline, current, ExportKind.Value, name) then
+			continue
+		end
 		if not baseline.values[name] then
 			local newExport = current.values[name]
 			table.insert(changes, {
@@ -77,6 +104,9 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 	end
 
 	for _, name in getSortedKeys(baseline.types) do
+		if not isComparable(baseline, current, ExportKind.Type, name) then
+			continue
+		end
 		local oldType = baseline.types[name]
 		local newType = current.types[name]
 		if not newType then
@@ -95,6 +125,9 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 	end
 
 	for _, name in getSortedKeys(current.types) do
+		if not isComparable(baseline, current, ExportKind.Type, name) then
+			continue
+		end
 		if not baseline.types[name] then
 			local newType = current.types[name]
 			table.insert(changes, {

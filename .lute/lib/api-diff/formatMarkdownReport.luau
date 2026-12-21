@@ -36,7 +36,12 @@ local function formatMarkdownReport(report: types.ApiDiffReport): string
 		"",
 	}
 
-	if #report.changes == 0 then
+	if #report.changes == 0 and #report.warnings > 0 then
+		table.insert(
+			lines,
+			`No changes found in \`{report.entryModule}\`, but some exports could not be compared. See the warnings below.`
+		)
+	elseif #report.changes == 0 then
 		table.insert(lines, `No public API changes detected in \`{report.entryModule}\`.`)
 	else
 		table.insert(lines, `Recommended version bump: \`{report.recommendedBump}\``)

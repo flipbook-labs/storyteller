@@ -92,4 +92,27 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 		assert.strContains(encoded, '"types":{}')
 		assert.strContains(encoded, '"warnings":[]')
 	end)
+
+	suite:case("doesn't claim the API is unchanged when some exports could not be compared", function()
+		local markdown = formatMarkdownReport({
+			schemaVersion = 1,
+			baselineRef = "v1.0.0",
+			currentRef = "HEAD",
+			entryModule = "src/init.luau",
+			recommendedBump = BumpKind.None,
+			hasBreakingChanges = false,
+			changes = {},
+			warnings = {
+				{
+					exportKind = ExportKind.Value,
+					exportName = "render",
+					message = "render is unresolved",
+				},
+			},
+		})
+
+		assert.eq(markdown:find("No public API changes detected", 1, true), nil)
+		assert.strContains(markdown, "could not be compared")
+		assert.strContains(markdown, "render is unresolved")
+	end)
 end)

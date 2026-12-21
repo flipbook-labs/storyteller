@@ -6,6 +6,7 @@ local formatType = require("./formatType")
 local parseTypeNode = require("./parseTypeNode")
 local types = require("./types")
 
+local ExportKind = enums.ExportKind
 local TypePackTag = enums.TypePackTag
 local TypeTag = enums.TypeTag
 
@@ -280,6 +281,7 @@ local function extractTypesFromSource(
 				end
 			end
 			table.insert(warnings, {
+				exportKind = ExportKind.Type,
 				exportName = exportName,
 				message = `Could not resolve typeof({rawExpr}) in {modulePath}`,
 			})
@@ -292,6 +294,7 @@ local function extractTypesFromSource(
 	local entryMod = getModule(entryPath)
 	if not entryMod then
 		table.insert(warnings, {
+			exportKind = ExportKind.Type,
 			message = `Could not read entry module {entryPath}`,
 		})
 		return {}, warnings

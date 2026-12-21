@@ -70,7 +70,13 @@ export type TypeExport = {
 	signature: string,
 }
 
+--[[
+	A warning with an `exportKind` is about exports whose type couldn't be worked
+	out, and the diff leaves those exports out. `exportName` says which one. Without
+	a name, the warning covers every export of that kind.
+]]
 export type ApiWarning = {
+	exportKind: ExportKind?,
 	exportName: string?,
 	message: string,
 }

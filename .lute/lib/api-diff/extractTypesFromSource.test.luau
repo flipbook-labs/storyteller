@@ -3,9 +3,12 @@ local parser = require("@std/syntax/parser")
 local syntaxTypes = require("@std/syntax/types")
 local test = require("@std/test")
 
+local enums = require("./enums")
 local extractTypesFromSource = require("./extractTypesFromSource")
 local parseTypeNode = require("./parseTypeNode")
 local types = require("./types")
+
+local ExportKind = enums.ExportKind
 
 local function resolveFixtureModule(specifier: string, _fromPath: string): string?
 	if specifier == "@self/types" then
@@ -126,6 +129,7 @@ return {}
 
 		assert.that(extracted.BooleanControl ~= nil)
 		assert.eq(#warnings, 1)
+		assert.eq(warnings[1].exportKind, ExportKind.Type)
 		assert.eq(warnings[1].exportName, "BooleanControl")
 	end)
 end)

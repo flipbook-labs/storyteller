@@ -11,6 +11,7 @@ local types = require("./types")
 
 local BumpKind = enums.BumpKind
 local ChangeKind = enums.ChangeKind
+local ExportKind = enums.ExportKind
 local Severity = enums.Severity
 
 local function parseTypeText(typeText: string): types.TypeExpr
@@ -314,5 +315,92 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		assert.eq(#report.warnings, 2)
 		assert.eq(report.warnings[1].exportName, "BooleanControl")
 		assert.eq(report.warnings[2].exportName, "StringControl")
+	end)
+
+	suite:case("leaves out a value export that only one side could resolve", function()
+		local resolved = makeSurface("v1.0.0", {
+			render = "() -> ()",
+			removed = "() -> ()",
+		}, {})
+		local unresolved = makeSurface("HEAD", {}, {})
+		table.insert(unresolved.warnings, {
+			exportKind = ExportKind.Value,
+			exportName = "render",
+			message = "render is unresolved",
+		})
+
+		local forward = diffApiSurfaces(resolved, unresolved)
+		assert.eq(#forward.changes, 1)
+		assert.eq(forward.changes[1].path, "removed")
+		assert.eq(forward.changes[1].changeKind, ChangeKind.Removed)
+		assert.eq(#forward.warnings, 1)
+
+		local backward = diffApiSurfaces(unresolved, resolved)
+		assert.eq(#backward.changes, 1)
+		assert.eq(backward.changes[1].path, "removed")
+		assert.eq(backward.changes[1].changeKind, ChangeKind.Added)
+		assert.eq(#backward.warnings, 1)
+	end)
+
+	suite:case("leaves out a type export that only one side could resolve", function()
+		local resolved = makeSurface("v1.0.0", {}, {
+			Control = {
+				body = "{ default: string? }",
+			},
+		})
+		local unresolved = makeSurface("HEAD", {}, {
+			Control = {
+				body = "typeof(Control)",
+			},
+		})
+		table.insert(unresolved.warnings, {
+			exportKind = ExportKind.Type,
+			exportName = "Control",
+			message = "Control is unresolved",
+		})
+
+		for _, report in { diffApiSurfaces(resolved, unresolved), diffApiSurfaces(unresolved, resolved) } do
+			assert.eq(#report.changes, 0)
+			assert.eq(report.recommendedBump, BumpKind.None)
+			assert.eq(#report.warnings, 1)
+		end
+	end)
+
+	suite:case("still compares a value whose name matches an unresolved type", function()
+		local baseline = makeSurface("v1.0.0", {
+			ControlType = "{ Boolean: string }",
+		}, {})
+		local current = makeSurface("HEAD", {}, {})
+		table.insert(current.warnings, {
+			exportKind = ExportKind.Type,
+			exportName = "ControlType",
+			message = "ControlType is unresolved",
+		})
+
+		local report = diffApiSurfaces(baseline, current)
+
+		assert.eq(#report.changes, 1)
+		assert.eq(report.changes[1].exportKind, ExportKind.Value)
+		assert.eq(report.changes[1].changeKind, ChangeKind.Removed)
+	end)
+
+	suite:case("leaves out every value export when one side's entry module could not be resolved", function()
+		local resolved = makeSurface("v1.0.0", {
+			render = "() -> ()",
+		}, {
+			Story = {
+				body = "{ name: string }",
+			},
+		})
+		local unresolved = makeSurface("HEAD", {}, {})
+		table.insert(unresolved.warnings, {
+			exportKind = ExportKind.Value,
+			message = "the entry module is unresolved",
+		})
+
+		for _, report in { diffApiSurfaces(resolved, unresolved), diffApiSurfaces(unresolved, resolved) } do
+			assert.eq(#report.changes, 1)
+			assert.eq(report.changes[1].path, "Story")
+		end
 	end)
 end)

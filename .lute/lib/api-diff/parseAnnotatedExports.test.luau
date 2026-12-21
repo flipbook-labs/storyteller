@@ -1,7 +1,10 @@
 local assert = require("@std/test/assert")
 local test = require("@std/test")
 
+local enums = require("./enums")
 local parseAnnotatedExports = require("./parseAnnotatedExports")
+
+local ExportKind = enums.ExportKind
 
 test.suite("parseAnnotatedExports", function(suite)
 	suite:case("extracts resolved function, enum, and generic exports from luau-lsp --annotate output", function()
@@ -36,6 +39,10 @@ return API
 		assert.eq(exports.broken, nil)
 		assert.eq(exports.dynamic, nil)
 		assert.eq(#warnings, 2)
+		for _, warning in warnings do
+			assert.eq(warning.exportKind, ExportKind.Value)
+			assert.that(warning.exportName == "broken" or warning.exportName == "dynamic")
+		end
 	end)
 
 	suite:case("warns when the module return itself cannot be resolved to a table", function()
@@ -48,5 +55,7 @@ return API
 
 		assert.eq(next(exports), nil)
 		assert.eq(#warnings, 1)
+		assert.eq(warnings[1].exportKind, ExportKind.Value)
+		assert.eq(warnings[1].exportName, nil)
 	end)
 end)

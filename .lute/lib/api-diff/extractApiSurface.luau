@@ -194,6 +194,7 @@ local function extractApiSurface(repoDir: string, entryRelPath: string, refLabel
 			for _, warning in warningList do
 				local prefixAt, prefixEnd = warning.message:find(repoPrefix, 1, true)
 				table.insert(warnings, {
+					exportKind = warning.exportKind,
 					exportName = warning.exportName,
 					message = if prefixAt and prefixEnd
 						then warning.message:sub(1, prefixAt - 1) .. warning.message:sub(prefixEnd + 1)

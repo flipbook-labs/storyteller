@@ -4,6 +4,7 @@ local isUnresolvableType = require("./isUnresolvableType")
 local parseAnnotatedLocals = require("./parseAnnotatedLocals")
 local types = require("./types")
 
+local ExportKind = enums.ExportKind
 local TypeTag = enums.TypeTag
 
 local function parseAnnotatedExports(
@@ -16,6 +17,7 @@ local function parseAnnotatedExports(
 	local rootType = parseAnnotatedLocals(annotatedSource)[bindingName]
 	if not rootType then
 		table.insert(warnings, {
+			exportKind = ExportKind.Value,
 			message = `Could not find a resolved type for "{bindingName}" in luau-lsp output`,
 		})
 		return exports, warnings
@@ -23,6 +25,7 @@ local function parseAnnotatedExports(
 
 	if rootType.tag ~= TypeTag.Table or not rootType.properties then
 		table.insert(warnings, {
+			exportKind = ExportKind.Value,
 			message = `Entry module return type "{formatType(rootType)}" is not a resolvable export table`,
 		})
 		return exports, warnings
@@ -31,6 +34,7 @@ local function parseAnnotatedExports(
 	for name, prop in rootType.properties do
 		if isUnresolvableType(prop.type) then
 			table.insert(warnings, {
+				exportKind = ExportKind.Value,
 				exportName = name,
 				message = `Skipped value export "{name}" because luau-lsp resolved it to "{formatType(prop.type)}"`,
 			})
