@@ -233,9 +233,6 @@ local function formatMarkdownReport(report: types.ApiDiffReport, options: Option
 		footer,
 		`Compared what \`{report.entryModule}\` exports{if runUrl then ` in [this run]({runUrl})` else ""}.`
 	)
-	if #breaking + #compatible > 0 then
-		table.insert(footer, "`f(x)` means the parameter `x` of `f`, and `f()` means what `f` returns.")
-	end
 	if runUrl then
 		table.insert(footer, "Each push replaces this comment.")
 	end
