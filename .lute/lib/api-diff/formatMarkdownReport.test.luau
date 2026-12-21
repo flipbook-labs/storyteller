@@ -39,6 +39,7 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 					after = "(module: ModuleScript) -> ()",
 				},
 			},
+			noLongerResolved = {},
 			warnings = {
 				{
 					exportName = "dynamicExport",
@@ -68,6 +69,7 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 			recommendedBump = BumpKind.None,
 			hasBreakingChanges = false,
 			changes = {},
+			noLongerResolved = {},
 			warnings = {},
 		}
 
@@ -83,6 +85,7 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 			ref = "HEAD",
 			values = {},
 			types = {},
+			noLongerResolved = {},
 			warnings = {},
 		}
 
@@ -102,6 +105,7 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 			recommendedBump = BumpKind.None,
 			hasBreakingChanges = false,
 			changes = {},
+			noLongerResolved = {},
 			warnings = {
 				{
 					exportKind = ExportKind.Value,

@@ -100,6 +100,11 @@ export type ApiChange = {
 	after: string?,
 }
 
+export type ExportRef = {
+	exportKind: ExportKind,
+	name: string,
+}
+
 export type ApiDiffReport = {
 	schemaVersion: number,
 	baselineRef: string,
@@ -108,6 +113,10 @@ export type ApiDiffReport = {
 	recommendedBump: BumpKind,
 	hasBreakingChanges: boolean,
 	changes: { ApiChange },
+	-- Exports whose type luau-lsp could work out in the baseline but not in the
+	-- working tree. They aren't in `changes`, because there's no type to compare,
+	-- but any of them could hide a breaking change.
+	noLongerResolved: { ExportRef },
 	warnings: { ApiWarning },
 }
 

@@ -22,7 +22,7 @@ args:add("entry", "option", {
 	default = "src/init.luau",
 })
 args:add("gate", "flag", {
-	help = "Exit with an error on breaking changes unless a pending Changewrite entry is major or flagged Breaking",
+	help = "Exit with an error on breaking or no longer resolvable exports unless a pending Changewrite entry is major or flagged Breaking",
 })
 args:add("markdown-out", "option", {
 	help = "Write the Markdown report to this file",
@@ -110,13 +110,22 @@ if pullRequest then
 	postPullRequestComment(repo, pullRequest, markdown)
 end
 
-if args:has("gate") and report.hasBreakingChanges then
+if args:has("gate") and (report.hasBreakingChanges or #report.noLongerResolved > 0) then
 	local gate = checkChangewriteGate(readChangewriteEntries())
 	if gate.isAllowed then
 		logger.info(`breaking changes are declared by {table.concat(gate.matchingEntries, ", ")}`)
 	else
+		if #report.noLongerResolved > 0 then
+			local names: { string } = {}
+			for _, export in report.noLongerResolved do
+				table.insert(names, `{export.name} ({export.exportKind})`)
+			end
+			logger.err(
+				`can't check these exports, which resolved at {baseRef} but no longer do: {table.concat(names, ", ")}`
+			)
+		end
 		logger.err(
-			`breaking changes to the public API need a {CHANGES_DIR} entry with bump = "major" or flags = \{ "Breaking" \}`
+			`breaking or unresolved changes to the public API need a {CHANGES_DIR} entry with bump = "major" or flags = \{ "Breaking" \}`
 		)
 		process.exit(1)
 	end

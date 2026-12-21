@@ -403,4 +403,73 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 			assert.eq(report.changes[1].path, "Story")
 		end
 	end)
+
+	suite:case("lists the exports that resolved at the baseline but no longer do", function()
+		local baseline = makeSurface("v1.0.0", {
+			render = "() -> ()",
+			removed = "() -> ()",
+		}, {
+			Control = {
+				body = "{ default: string? }",
+			},
+			AlwaysUnresolved = {
+				body = "typeof(AlwaysUnresolved)",
+			},
+		})
+		local current = makeSurface("HEAD", {}, {
+			Control = {
+				body = "typeof(Control)",
+			},
+			AlwaysUnresolved = {
+				body = "typeof(AlwaysUnresolved)",
+			},
+		})
+		local alwaysUnresolved: types.ApiWarning = {
+			exportKind = ExportKind.Type,
+			exportName = "AlwaysUnresolved",
+			message = "AlwaysUnresolved is unresolved",
+		}
+		table.insert(baseline.warnings, alwaysUnresolved)
+		table.insert(current.warnings, alwaysUnresolved)
+		table.insert(current.warnings, {
+			exportKind = ExportKind.Value,
+			exportName = "render",
+			message = "render is unresolved",
+		})
+		table.insert(current.warnings, {
+			exportKind = ExportKind.Type,
+			exportName = "Control",
+			message = "Control is unresolved",
+		})
+
+		local report = diffApiSurfaces(baseline, current)
+
+		assert.eq(#report.noLongerResolved, 2)
+		assert.eq(report.noLongerResolved[1].exportKind, ExportKind.Value)
+		assert.eq(report.noLongerResolved[1].name, "render")
+		assert.eq(report.noLongerResolved[2].exportKind, ExportKind.Type)
+		assert.eq(report.noLongerResolved[2].name, "Control")
+	end)
+
+	suite:case("lists every baseline value when the current entry module no longer resolves", function()
+		local baseline = makeSurface("v1.0.0", {
+			render = "() -> ()",
+			useStory = "() -> ()",
+		}, {})
+		local current = makeSurface("HEAD", {}, {})
+		table.insert(current.warnings, {
+			exportKind = ExportKind.Value,
+			message = "the entry module is unresolved",
+		})
+
+		local lost = diffApiSurfaces(baseline, current).noLongerResolved
+		assert.eq(#lost, 2)
+		assert.eq(lost[1].name, "render")
+		assert.eq(lost[2].name, "useStory")
+
+		-- An export that starts resolving isn't a loss.
+		local gained = diffApiSurfaces(current, baseline)
+		assert.eq(#gained.warnings, 1)
+		assert.eq(#gained.noLongerResolved, 0)
+	end)
 end)

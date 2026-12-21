@@ -17,6 +17,15 @@ local function getSortedKeys<T>(map: { [string]: T }): { string }
 	return keys
 end
 
+local function isResolved(surface: types.ApiSurface, exportKind: types.ExportKind, name: string): boolean
+	for _, warning in surface.warnings do
+		if warning.exportKind == exportKind and (warning.exportName == nil or warning.exportName == name) then
+			return false
+		end
+	end
+	return true
+end
+
 --[[
 	Comparing an export needs its type from both sides. When one side couldn't
 	resolve it, the export would look removed, added, or changed even if nobody
@@ -28,14 +37,7 @@ local function isComparable(
 	exportKind: types.ExportKind,
 	name: string
 ): boolean
-	for _, warningList in { baseline.warnings, current.warnings } do
-		for _, warning in warningList do
-			if warning.exportKind == exportKind and (warning.exportName == nil or warning.exportName == name) then
-				return false
-			end
-		end
-	end
-	return true
+	return isResolved(baseline, exportKind, name) and isResolved(current, exportKind, name)
 end
 
 local function computeBump(changes: { types.ApiChange }): (types.BumpKind, boolean)
@@ -65,9 +67,16 @@ end
 
 local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSurface): types.ApiDiffReport
 	local changes: { types.ApiChange } = {}
+	local noLongerResolved: { types.ExportRef } = {}
 
 	for _, name in getSortedKeys(baseline.values) do
 		if not isComparable(baseline, current, ExportKind.Value, name) then
+			if isResolved(baseline, ExportKind.Value, name) then
+				table.insert(noLongerResolved, {
+					exportKind = ExportKind.Value,
+					name = name,
+				})
+			end
 			continue
 		end
 		local oldExport = baseline.values[name]
@@ -105,6 +114,12 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 
 	for _, name in getSortedKeys(baseline.types) do
 		if not isComparable(baseline, current, ExportKind.Type, name) then
+			if isResolved(baseline, ExportKind.Type, name) then
+				table.insert(noLongerResolved, {
+					exportKind = ExportKind.Type,
+					name = name,
+				})
+			end
 			continue
 		end
 		local oldType = baseline.types[name]
@@ -163,6 +178,7 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 		recommendedBump = bump,
 		hasBreakingChanges = hasBreaking,
 		changes = changes,
+		noLongerResolved = noLongerResolved,
 		warnings = warnings,
 	}
 end
