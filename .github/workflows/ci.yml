@@ -121,5 +121,6 @@ jobs:
           if [ "$IS_FORK" = "true" ]; then
             lute run api-diff --markdown-out "$GITHUB_STEP_SUMMARY"
           else
-            lute run api-diff --markdown-out "$GITHUB_STEP_SUMMARY" --repo "$REPO" --pr "$PR_NUMBER"
+            # Temporary, to try out the report. Remove `--base` before merging.
+            lute run api-diff --base v1.13.0 --markdown-out "$GITHUB_STEP_SUMMARY" --repo "$REPO" --pr "$PR_NUMBER"
           fi
