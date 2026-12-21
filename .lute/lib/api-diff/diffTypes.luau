@@ -96,6 +96,51 @@ local function diffGenerics(
 		return
 	end
 
+	-- A caller that leaves a parameter out gets its default, so removing or changing
+	-- the default breaks that caller.
+	for index, oldParam in beforeList do
+		local newParam = afterList[index]
+		local oldDefault = if oldParam.default then formatType(oldParam.default) else nil
+		local newDefault = if newParam.default then formatType(newParam.default) else nil
+		local genericPath = `{path}<{newParam.name}>`
+		if oldDefault == newDefault then
+			continue
+		elseif not newDefault then
+			pushChange(
+				changes,
+				exportKind,
+				ChangeKind.Removed,
+				Severity.Breaking,
+				genericPath,
+				"Removed default",
+				oldDefault,
+				nil
+			)
+		elseif not oldDefault then
+			pushChange(
+				changes,
+				exportKind,
+				ChangeKind.Added,
+				Severity.Additive,
+				genericPath,
+				"Added default",
+				nil,
+				newDefault
+			)
+		else
+			pushChange(
+				changes,
+				exportKind,
+				ChangeKind.Modified,
+				Severity.Breaking,
+				genericPath,
+				"Changed default",
+				oldDefault,
+				newDefault
+			)
+		end
+	end
+
 	for index = #beforeList + 1, #afterList do
 		local added = afterList[index]
 		local severity = if added.default then Severity.Additive else Severity.Breaking
@@ -201,6 +246,74 @@ local function diffTables(
 	end
 end
 
+-- The part of a pack that takes any number of values, such as `...string` or a
+-- generic pack like `T...`. In a pack that starts with values in fixed
+-- positions, such as `(string, ...number)`, this part comes last.
+local function getPackTail(pack: types.TypePackExpr?): types.TypePackExpr?
+	if pack and pack.tag == TypePackTag.Explicit then
+		return pack.tail
+	end
+	return pack
+end
+
+local function formatPackTail(pack: types.TypePackExpr): string
+	if pack.tag == TypePackTag.Variadic then
+		return `...{if pack.type then formatType(pack.type) else "unknown"}`
+	end
+	return `{pack.name or "T"}...`
+end
+
+local function diffPackTails(
+	beforeTail: types.TypePackExpr?,
+	afterTail: types.TypePackExpr?,
+	variance: types.Variance,
+	exportKind: types.ExportKind,
+	path: string,
+	changes: { types.ApiChange }
+)
+	if not beforeTail and not afterTail then
+		return
+	elseif not beforeTail and afterTail then
+		pushChange(
+			changes,
+			exportKind,
+			ChangeKind.Added,
+			Severity.Additive,
+			path,
+			"Added variadic values",
+			nil,
+			formatPackTail(afterTail)
+		)
+	elseif beforeTail and not afterTail then
+		pushChange(
+			changes,
+			exportKind,
+			ChangeKind.Removed,
+			Severity.Breaking,
+			path,
+			"Removed variadic values",
+			formatPackTail(beforeTail),
+			nil
+		)
+	elseif beforeTail and afterTail then
+		local isBothVariadic = beforeTail.tag == TypePackTag.Variadic and afterTail.tag == TypePackTag.Variadic
+		if isBothVariadic and beforeTail.type and afterTail.type then
+			diffTypeExprs(beforeTail.type, afterTail.type, variance, exportKind, path, changes)
+		elseif formatPackTail(beforeTail) ~= formatPackTail(afterTail) then
+			pushChange(
+				changes,
+				exportKind,
+				ChangeKind.Modified,
+				Severity.Breaking,
+				path,
+				"Changed variadic values",
+				formatPackTail(beforeTail),
+				formatPackTail(afterTail)
+			)
+		end
+	end
+end
+
 local function diffReturnPacks(
 	beforePack: types.TypePackExpr?,
 	afterPack: types.TypePackExpr?,
@@ -251,6 +364,8 @@ local function diffReturnPacks(
 			formatType(afterTypes[index])
 		)
 	end
+
+	diffPackTails(getPackTail(beforePack), getPackTail(afterPack), variance, exportKind, `{path}()...`, changes)
 end
 
 local function diffFunctions(
@@ -312,6 +427,7 @@ local function diffFunctions(
 		)
 	end
 
+	diffPackTails(before.vararg, after.vararg, paramVariance, exportKind, `{path}(...)`, changes)
 	diffReturnPacks(before.returns, after.returns, returnVariance, exportKind, path, changes)
 end
 

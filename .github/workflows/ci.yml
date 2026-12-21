@@ -98,7 +98,7 @@ jobs:
           # needs the tags and the history behind them.
           fetch-depth: 0
 
-      - uses: CompeyDev/setup-rokit@v0.2.1
+      - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
         with:
           version: v1.2.0
 
@@ -113,15 +113,7 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
           PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-          # A pull request from a fork gets a read-only token, so its report
-          # goes to the job summary only.
-          IS_FORK: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
-        run: |
-          set -euo pipefail
-          if [ "$IS_FORK" = "true" ]; then
-            lute run api-diff --sha "$HEAD_SHA" --run-url "$RUN_URL" --markdown-out "$GITHUB_STEP_SUMMARY"
-          else
-            lute run api-diff --sha "$HEAD_SHA" --run-url "$RUN_URL" --markdown-out "$GITHUB_STEP_SUMMARY" --repo "$REPO" --pr "$PR_NUMBER"
-          fi
+        run: lute run api-diff --sha "$HEAD_SHA" --run-url "$RUN_URL" --markdown-out "$GITHUB_STEP_SUMMARY" --repo "$REPO" --pr "$PR_NUMBER" --head-repo "$HEAD_REPO"

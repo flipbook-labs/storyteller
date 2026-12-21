@@ -45,6 +45,9 @@ args:add("repo", "option", {
 args:add("pr", "option", {
 	help = "Post the Markdown report as a comment on this pull request number, or update the earlier one",
 })
+args:add("head-repo", "option", {
+	help = "Repository (owner/name) the pull request's branch is in. When it isn't --repo, the report isn't posted",
+})
 
 args:parse({ ... })
 
@@ -116,8 +119,16 @@ if pullRequest then
 	if not repo then
 		error("--pr needs --repo to know which repository the pull request is in")
 	end
-	logger.info(`posting the report on {repo}#{pullRequest}`)
-	postPullRequestComment(repo, pullRequest, markdown)
+	-- A pull request from a fork gets a read-only token in CI, so the comment
+	-- can't be posted. CI also passes --markdown-out, so the report still shows
+	-- in the job summary.
+	local headRepo = args:get("head-repo")
+	if headRepo and headRepo ~= repo then
+		logger.info(`not posting the report, because the pull request comes from the fork {headRepo}`)
+	else
+		logger.info(`posting the report on {repo}#{pullRequest}`)
+		postPullRequestComment(repo, pullRequest, markdown)
+	end
 end
 
 if args:has("gate") and (report.hasBreakingChanges or #report.noLongerResolved > 0) then

@@ -93,7 +93,8 @@ export type ApiSurface = {
 --[[
 	`path` says which part of an export changed. A bare name is the export itself.
 	`render(story)` is the `story` parameter of `render`, and `render()` is what it
-	returns, or `render()#2` for one of several return values. `Story.name` is a
+	returns, or `render()#2` for one of several return values. `render(...)` and
+	`render()...` are the variadic parameters and return values. `Story.name` is a
 	property, `Stories[]` is what an array or map holds, and `Story<T>` is a generic
 	parameter.
 ]]

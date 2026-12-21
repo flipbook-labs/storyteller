@@ -132,4 +132,68 @@ return {}
 		assert.eq(warnings[1].exportKind, ExportKind.Type)
 		assert.eq(warnings[1].exportName, "BooleanControl")
 	end)
+
+	suite:case("fills in an alias's generic parameters from its arguments and defaults", function()
+		local files: { [string]: string } = {
+			["src/init.luau"] = [[
+local types = require("@self/types")
+
+export type StringBox = types.Box<string>
+export type DefaultBox = types.Box
+export type ListBox<T> = types.Box<{ T }>
+
+return {}
+]],
+			["src/types.luau"] = [[
+export type Box<T = number> = {
+	value: T,
+}
+
+return {}
+]],
+		}
+		local lookup: types.SourceLookup = {
+			readFile = function(filePath: string): string?
+				return files[filePath]
+			end,
+			resolveModule = resolveFixtureModule,
+		}
+
+		local extracted = extractTypesFromSource("src/init.luau", lookup)
+
+		assert.eq(extracted.StringBox.signature, "{ value: string }")
+		assert.eq(extracted.DefaultBox.signature, "{ value: number }")
+		assert.eq(extracted.ListBox.signature, "{ value: { T } }")
+	end)
+
+	suite:case("leaves a function's own generics alone and lets a default name an earlier parameter", function()
+		local files: { [string]: string } = {
+			["src/init.luau"] = [[
+local types = require("@self/types")
+
+export type StringMapper = types.Mapper<string>
+
+return {}
+]],
+			["src/types.luau"] = [[
+export type Mapper<T, U = { T }> = {
+	input: T,
+	output: U,
+	map: <T>(value: T) -> T,
+}
+
+return {}
+]],
+		}
+		local lookup: types.SourceLookup = {
+			readFile = function(filePath: string): string?
+				return files[filePath]
+			end,
+			resolveModule = resolveFixtureModule,
+		}
+
+		local extracted = extractTypesFromSource("src/init.luau", lookup)
+
+		assert.eq(extracted.StringMapper.signature, "{ input: string, map: <T>(value: T) -> T, output: { string } }")
+	end)
 end)

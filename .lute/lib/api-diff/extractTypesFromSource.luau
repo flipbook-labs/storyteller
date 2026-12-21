@@ -3,11 +3,11 @@ local syntaxTypes = require("@std/syntax/types")
 
 local enums = require("./enums")
 local formatType = require("./formatType")
+local mapTypeReferences = require("./mapTypeReferences")
 local parseTypeNode = require("./parseTypeNode")
 local types = require("./types")
 
 local ExportKind = enums.ExportKind
-local TypePackTag = enums.TypePackTag
 local TypeTag = enums.TypeTag
 
 type ParsedModule = {
@@ -93,140 +93,54 @@ local function extractGenerics(stmt: syntaxTypes.CstStatTypeAlias): { types.Gene
 	return result
 end
 
-local function rewritePack(
-	pack: types.TypePackExpr,
-	rewriteExpr: (expr: types.TypeExpr) -> types.TypeExpr
-): types.TypePackExpr
-	if pack.tag == TypePackTag.Variadic and pack.type then
-		return {
-			tag = pack.tag,
-			type = rewriteExpr(pack.type),
-		}
-	elseif pack.tag == TypePackTag.Explicit and pack.types then
-		local rewritten: { types.TypeExpr } = {}
-		for _, item in pack.types do
-			table.insert(rewritten, rewriteExpr(item))
-		end
-		return {
-			tag = pack.tag,
-			types = rewritten,
-			tail = if pack.tail then rewritePack(pack.tail, rewriteExpr) else nil,
-		}
-	end
-	return pack
-end
-
 local function inlineLocalAliases(expr: types.TypeExpr, mod: ParsedModule, seen: { [string]: boolean }): types.TypeExpr
-	local function visit(node: types.TypeExpr): types.TypeExpr
-		if node.tag == TypeTag.Reference and node.prefix == nil and node.name then
+	local function replace(node: types.TypeExpr): types.TypeExpr?
+		if node.prefix == nil and node.name then
 			local localAlias = mod.localTypes[node.name]
 			if localAlias and not localAlias.generics and not localAlias.genericPacks and not seen[node.name] then
 				seen[node.name] = true
-				local expanded = visit(parseTypeNode(localAlias.type))
+				local expanded = inlineLocalAliases(parseTypeNode(localAlias.type), mod, seen)
 				seen[node.name] = nil
 				return expanded
 			end
-			if node.parameters then
-				local params: { types.TypeExpr } = {}
-				for _, param in node.parameters do
-					table.insert(params, visit(param))
-				end
-				return {
-					tag = node.tag,
-					prefix = node.prefix,
-					name = node.name,
-					parameters = params,
-				}
-			end
-			return node
-		elseif node.tag == TypeTag.Reference and node.prefix and node.name and mod.requires[node.prefix] then
+		elseif node.prefix and node.name and mod.requires[node.prefix] then
 			--[[
 				Strip module-import prefixes (`types.StoryProps` -> `StoryProps`)
 				so aliases referenced across files match their public names.
 			]]
-			local params: { types.TypeExpr }? = nil
+			local parameters: { types.TypeExpr }? = nil
 			if node.parameters then
 				local list: { types.TypeExpr } = {}
-				for _, param in node.parameters do
-					table.insert(list, visit(param))
+				for _, parameter in node.parameters do
+					table.insert(list, inlineLocalAliases(parameter, mod, seen))
 				end
-				params = list
+				parameters = list
 			end
 			return {
 				tag = TypeTag.Reference,
 				name = node.name,
-				parameters = params,
-			}
-		elseif node.tag == TypeTag.Optional and node.inner then
-			return {
-				tag = TypeTag.Optional,
-				inner = visit(node.inner),
-			}
-		elseif (node.tag == TypeTag.Union or node.tag == TypeTag.Intersection) and node.members then
-			local members: { types.TypeExpr } = {}
-			for _, member in node.members do
-				table.insert(members, visit(member))
-			end
-			return {
-				tag = node.tag,
-				members = members,
-			}
-		elseif node.tag == TypeTag.Array and node.inner then
-			return {
-				tag = TypeTag.Array,
-				access = node.access,
-				inner = visit(node.inner),
-			}
-		elseif node.tag == TypeTag.Table then
-			local props: { [string]: types.TableProperty }? = nil
-			if node.properties then
-				local nextProps: { [string]: types.TableProperty } = {}
-				for key, prop in node.properties do
-					nextProps[key] = {
-						name = prop.name,
-						access = prop.access,
-						type = visit(prop.type),
-					}
-				end
-				props = nextProps
-			end
-			local indexer: types.TableIndexer? = nil
-			if node.indexer then
-				indexer = {
-					access = node.indexer.access,
-					key = visit(node.indexer.key),
-					value = visit(node.indexer.value),
-				}
-			end
-			return {
-				tag = TypeTag.Table,
-				properties = props,
-				indexer = indexer,
-			}
-		elseif node.tag == TypeTag.Function then
-			local params: { types.FunctionParam }? = nil
-			if node.params then
-				local nextParams: { types.FunctionParam } = {}
-				for _, param in node.params do
-					table.insert(nextParams, {
-						name = param.name,
-						type = visit(param.type),
-					})
-				end
-				params = nextParams
-			end
-			return {
-				tag = TypeTag.Function,
-				generics = node.generics,
-				params = params,
-				vararg = if node.vararg then rewritePack(node.vararg, visit) else nil,
-				returns = if node.returns then rewritePack(node.returns, visit) else nil,
+				parameters = parameters,
 			}
 		end
-		return node
+		return nil
 	end
 
-	return visit(expr)
+	return mapTypeReferences(expr, replace)
+end
+
+--[[
+	Fills in an alias's generic parameters. `bindings` maps each parameter's name to
+	the type it stands for, so with `T` bound to `string`, `{ story: T }` becomes
+	`{ story: string }`. A function type in the body that declares its own `T`
+	keeps it.
+]]
+local function substituteGenerics(expr: types.TypeExpr, bindings: { [string]: types.TypeExpr }): types.TypeExpr
+	return mapTypeReferences(expr, function(node: types.TypeExpr, functionGenerics): types.TypeExpr?
+		if node.prefix == nil and node.name and not node.parameters and not functionGenerics[node.name] then
+			return bindings[node.name]
+		end
+		return nil
+	end)
 end
 
 local function extractTypesFromSource(
@@ -254,6 +168,40 @@ local function extractTypesFromSource(
 			return parseTypeNode(stmt.type)
 		end
 
+		--[[
+			Follows this alias to the one it names, such as `types.Story<string>`,
+			and fills in that alias's generic parameters with the type arguments
+			given here. A parameter left out takes its default, if it has one, and
+			a default can name the parameters before it, as in `<T, U = T>`.
+		]]
+		local function followAlias(targetPath: string, targetStmt: syntaxTypes.CstStatTypeAlias): types.TypeExpr
+			local body = resolveAliasBody(exportName, targetPath, targetStmt, visited)
+			local arguments = parseTypeNode(stmt.type).parameters or {}
+			local targetMod = getModule(targetPath)
+
+			local bindings: { [string]: types.TypeExpr } = {}
+			local hasBindings = false
+			for index, generic in extractGenerics(targetStmt) do
+				if generic.isPack then
+					continue
+				end
+				local argument = arguments[index]
+				local bound = if argument
+					then inlineLocalAliases(argument, mod, {})
+					elseif generic.default and targetMod then substituteGenerics(
+						inlineLocalAliases(generic.default, targetMod, {}),
+						bindings
+					)
+					else nil
+				if bound then
+					bindings[generic.name] = bound
+					hasBindings = true
+				end
+			end
+
+			return if hasBindings then substituteGenerics(body, bindings) else body
+		end
+
 		if stmt.type.tag == "reference" and stmt.type.prefix then
 			local targetPath = mod.requires[stmt.type.prefix.text]
 			if targetPath then
@@ -262,7 +210,7 @@ local function extractTypesFromSource(
 				local visitKey = `{targetPath}::{stmt.type.name.text}`
 				if targetStmt and not visited[visitKey] then
 					visited[visitKey] = true
-					return resolveAliasBody(exportName, targetPath, targetStmt, visited)
+					return followAlias(targetPath, targetStmt)
 				end
 			end
 		elseif stmt.type.tag == "reference" and not stmt.type.prefix then
@@ -270,7 +218,7 @@ local function extractTypesFromSource(
 			local visitKey = `{modulePath}::{stmt.type.name.text}`
 			if sameModTarget and not visited[visitKey] then
 				visited[visitKey] = true
-				return resolveAliasBody(exportName, modulePath, sameModTarget, visited)
+				return followAlias(modulePath, sameModTarget)
 			end
 		elseif stmt.type.tag == "typeof" then
 			local rawExpr = parseTypeNode(stmt.type :: syntaxTypes.CstType).raw or ""

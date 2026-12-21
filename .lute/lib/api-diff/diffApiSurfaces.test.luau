@@ -472,4 +472,49 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		assert.eq(#gained.warnings, 1)
 		assert.eq(#gained.noLongerResolved, 0)
 	end)
+
+	suite:case("treats a removed or changed generic default as breaking and an added one as additive", function()
+		local function makeBox(default: string?): types.ApiSurface
+			local surface = makeSurface("v1.17.0", {}, {
+				Box = {
+					generics = { "T" },
+					body = "{ value: T }",
+				},
+			})
+			surface.types.Box.generics[1].default = if default then parseTypeText(default) else nil
+			return surface
+		end
+
+		local removed = diffApiSurfaces(makeBox("string"), makeBox(nil))
+		local changed = diffApiSurfaces(makeBox("string"), makeBox("number"))
+		local added = diffApiSurfaces(makeBox(nil), makeBox("string"))
+
+		assert.eq(removed.recommendedBump, BumpKind.Major)
+		assert.eq(removed.changes[1].path, "Box<T>")
+		assert.eq(changed.recommendedBump, BumpKind.Major)
+		assert.eq(added.recommendedBump, BumpKind.Minor)
+	end)
+
+	suite:case("compares variadic parameters and return values", function()
+		local base = makeSurface("v1.17.0", {
+			log = "(...string) -> ()",
+			collect = "() -> ...string",
+			print = "(message: string) -> ()",
+		}, {})
+		local head = makeSurface("HEAD", {
+			log = "(...number) -> ()",
+			collect = "() -> ...number",
+			print = "(message: string, ...unknown) -> ()",
+		}, {})
+
+		local report = diffApiSurfaces(base, head)
+		local severities: { [string]: types.Severity } = {}
+		for _, change in report.changes do
+			severities[change.path] = change.severity
+		end
+
+		assert.eq(severities["log(...)"], Severity.Breaking)
+		assert.eq(severities["collect()..."], Severity.Breaking)
+		assert.eq(severities["print(...)"], Severity.Additive)
+	end)
 end)
