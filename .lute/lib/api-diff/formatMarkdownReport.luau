@@ -227,14 +227,12 @@ local function formatMarkdownReport(report: types.ApiDiffReport, options: Option
 		)
 	end
 
-	local footer: { string } = {}
+	local footer = {
+		`The public API is every value and type that \`{report.entryModule}\` exports.`,
+	}
 	local runUrl = if options then options.runUrl else nil
-	table.insert(
-		footer,
-		`Compared what \`{report.entryModule}\` exports{if runUrl then ` in [this run]({runUrl})` else ""}.`
-	)
 	if runUrl then
-		table.insert(footer, "Each push replaces this comment.")
+		table.insert(footer, `Checked in [this CI run]({runUrl}). Each push replaces this comment.`)
 	end
 	table.insert(blocks, `<sub>{table.concat(footer, " ")}</sub>`)
 
