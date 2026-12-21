@@ -1,49 +1,49 @@
 local Severity = table.freeze({
-	Breaking = "breaking" :: "breaking",
-	Additive = "additive" :: "additive",
-	NonBreaking = "non_breaking" :: "non_breaking",
+	Breaking = "Breaking" :: "Breaking",
+	Additive = "Additive" :: "Additive",
+	NonBreaking = "NonBreaking" :: "NonBreaking",
 })
 
 local BumpKind = table.freeze({
-	Major = "major" :: "major",
-	Minor = "minor" :: "minor",
-	Patch = "patch" :: "patch",
-	None = "none" :: "none",
+	Major = "Major" :: "Major",
+	Minor = "Minor" :: "Minor",
+	Patch = "Patch" :: "Patch",
+	None = "None" :: "None",
 })
 
 local ChangeKind = table.freeze({
-	Added = "added" :: "added",
-	Removed = "removed" :: "removed",
-	Modified = "modified" :: "modified",
+	Added = "Added" :: "Added",
+	Removed = "Removed" :: "Removed",
+	Modified = "Modified" :: "Modified",
 })
 
 local ExportKind = table.freeze({
-	Value = "value" :: "value",
-	Type = "type" :: "type",
+	Value = "Value" :: "Value",
+	Type = "Type" :: "Type",
 })
 
 local TypeTag = table.freeze({
-	Reference = "reference" :: "reference",
-	Singleton = "singleton" :: "singleton",
-	Optional = "optional" :: "optional",
-	Union = "union" :: "union",
-	Intersection = "intersection" :: "intersection",
-	Array = "array" :: "array",
-	Table = "table" :: "table",
-	Function = "function" :: "function",
-	Typeof = "typeof" :: "typeof",
+	Reference = "Reference" :: "Reference",
+	Singleton = "Singleton" :: "Singleton",
+	Optional = "Optional" :: "Optional",
+	Union = "Union" :: "Union",
+	Intersection = "Intersection" :: "Intersection",
+	Array = "Array" :: "Array",
+	Table = "Table" :: "Table",
+	Function = "Function" :: "Function",
+	Typeof = "Typeof" :: "Typeof",
 })
 
 local TypePackTag = table.freeze({
-	Explicit = "explicit" :: "explicit",
-	Variadic = "variadic" :: "variadic",
-	Generic = "generic" :: "generic",
+	Explicit = "Explicit" :: "Explicit",
+	Variadic = "Variadic" :: "Variadic",
+	Generic = "Generic" :: "Generic",
 })
 
 local Variance = table.freeze({
-	Covariant = "covariant" :: "covariant",
-	Contravariant = "contravariant" :: "contravariant",
-	Invariant = "invariant" :: "invariant",
+	Covariant = "Covariant" :: "Covariant",
+	Contravariant = "Contravariant" :: "Contravariant",
+	Invariant = "Invariant" :: "Invariant",
 })
 
 export type Severity = typeof(Severity.Breaking) | typeof(Severity.Additive) | typeof(Severity.NonBreaking)

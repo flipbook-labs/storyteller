@@ -163,12 +163,12 @@ local function formatMarkdownReport(report: types.ApiDiffReport, options: Option
 	if hasBreaking then
 		table.insert(
 			blocks,
-			`> [!CAUTION]\n> 💥 **{pluralize(breakingCount, "breaking change")}.** Releasing this needs a **{report.recommendedBump}** version bump.`
+			`> [!CAUTION]\n> 💥 **{pluralize(breakingCount, "breaking change")}.** Releasing this needs a **{report.recommendedBump:lower()}** version bump.`
 		)
 	elseif report.recommendedBump ~= BumpKind.None then
 		table.insert(
 			blocks,
-			`> [!TIP]\n> ✅ **No breaking changes found.** Releasing this needs a **{report.recommendedBump}** version bump.`
+			`> [!TIP]\n> ✅ **No breaking changes found.** Releasing this needs a **{report.recommendedBump:lower()}** version bump.`
 		)
 	end
 
