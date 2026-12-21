@@ -226,7 +226,7 @@ local function diffReturnPacks(
 			exportKind,
 			ChangeKind.Removed,
 			Severity.Breaking,
-			`{path} (return)`,
+			`{path}()`,
 			`Return value count decreased from {#beforeTypes} to {#afterTypes}`,
 			nil,
 			nil
@@ -235,7 +235,7 @@ local function diffReturnPacks(
 
 	local sharedCount = math.min(#beforeTypes, #afterTypes)
 	for index = 1, sharedCount do
-		local retPath = if sharedCount == 1 then `{path} (return)` else `{path} (return #{index})`
+		local retPath = if sharedCount == 1 then `{path}()` else `{path}()#{index}`
 		diffTypeExprs(beforeTypes[index], afterTypes[index], variance, exportKind, retPath, changes)
 	end
 
@@ -245,7 +245,7 @@ local function diffReturnPacks(
 			exportKind,
 			ChangeKind.Added,
 			Severity.Additive,
-			`{path} (return #{index})`,
+			`{path}()#{index}`,
 			`Added return value #{index}`,
 			nil,
 			formatType(afterTypes[index])
@@ -465,7 +465,7 @@ diffTypeExprs = function(
 				ChangeKind.Modified,
 				severity,
 				path,
-				`Narrowed from unknown to {afterSig}`,
+				"Narrowed from unknown",
 				beforeSig,
 				afterSig
 			)
@@ -478,7 +478,7 @@ diffTypeExprs = function(
 				ChangeKind.Modified,
 				severity,
 				path,
-				`Widened from {beforeSig} to unknown`,
+				"Widened to unknown",
 				beforeSig,
 				afterSig
 			)
@@ -486,16 +486,7 @@ diffTypeExprs = function(
 		end
 	end
 
-	pushChange(
-		changes,
-		exportKind,
-		ChangeKind.Modified,
-		Severity.Breaking,
-		path,
-		`Changed type from {beforeSig} to {afterSig}`,
-		beforeSig,
-		afterSig
-	)
+	pushChange(changes, exportKind, ChangeKind.Modified, Severity.Breaking, path, "Changed type", beforeSig, afterSig)
 end
 
 return table.freeze({

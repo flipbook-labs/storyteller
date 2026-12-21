@@ -90,6 +90,13 @@ export type ApiSurface = {
 	warnings: { ApiWarning },
 }
 
+--[[
+	`path` says which part of an export changed. A bare name is the export itself.
+	`render(story)` is the `story` parameter of `render`, and `render()` is what it
+	returns, or `render()#2` for one of several return values. `Story.name` is a
+	property, `Stories[]` is what an array or map holds, and `Story<T>` is a generic
+	parameter.
+]]
 export type ApiChange = {
 	exportKind: ExportKind,
 	changeKind: ChangeKind,
@@ -98,6 +105,9 @@ export type ApiChange = {
 	message: string,
 	before: string?,
 	after: string?,
+	-- The whole export as Luau source. Only an export that was added or removed
+	-- outright has one.
+	declaration: string?,
 }
 
 export type ExportRef = {

@@ -1,10 +1,11 @@
 local enums = require("./enums")
+local formatGenerics = require("./formatGenerics")
 local types = require("./types")
 
 local TypePackTag = enums.TypePackTag
 local TypeTag = enums.TypeTag
 
-local formatType: (expr: types.TypeExpr) -> string
+local formatType: (expr: types.TypeExpr, isMultiline: boolean?) -> string
 local formatTypePack: (pack: types.TypePackExpr, isReturn: boolean) -> string
 
 local function needsGroupInOptional(expr: types.TypeExpr): boolean
@@ -19,23 +20,6 @@ local function needsGroupInCompound(expr: types.TypeExpr, parentTag: types.TypeT
 		return true
 	end
 	return false
-end
-
-local function formatGenerics(generics: { types.GenericParam }?): string
-	if not generics or #generics == 0 then
-		return ""
-	end
-
-	local parts: { string } = {}
-	for _, param in generics do
-		local entry = if param.isPack then `{param.name}...` else param.name
-		if param.default then
-			entry = `{entry} = {formatType(param.default)}`
-		end
-		table.insert(parts, entry)
-	end
-
-	return `<{table.concat(parts, ", ")}>`
 end
 
 local function formatReference(expr: types.TypeExpr): string
@@ -63,7 +47,7 @@ local function formatSingleton(expr: types.TypeExpr): string
 	return `{expr.value}`
 end
 
-local function formatTable(expr: types.TypeExpr): string
+local function formatTable(expr: types.TypeExpr, isMultiline: boolean?): string
 	local entries: { string } = {}
 
 	if expr.indexer then
@@ -89,11 +73,14 @@ local function formatTable(expr: types.TypeExpr): string
 	if #entries == 0 then
 		return "{}"
 	end
+	if isMultiline then
+		return `\{\n\t{table.concat(entries, ",\n\t")},\n\}`
+	end
 	return `\{ {table.concat(entries, ", ")} \}`
 end
 
 local function formatFunction(expr: types.TypeExpr): string
-	local genericsText = formatGenerics(expr.generics)
+	local genericsText = formatGenerics(expr.generics, formatType)
 	local params: { string } = {}
 
 	if expr.params then
@@ -144,7 +131,12 @@ formatTypePack = function(pack: types.TypePackExpr, isReturn: boolean): string
 	return `({table.concat(parts, ", ")})`
 end
 
-formatType = function(expr: types.TypeExpr): string
+--[[
+	Writes a type as Luau. With `isMultiline`, a type that is itself a table or a
+	union puts each property or member on its own line. The types inside it aren't
+	split any further, and other kinds of types aren't affected.
+]]
+formatType = function(expr: types.TypeExpr, isMultiline: boolean?): string
 	if expr.tag == TypeTag.Reference then
 		return formatReference(expr)
 	elseif expr.tag == TypeTag.Singleton then
@@ -170,13 +162,16 @@ formatType = function(expr: types.TypeExpr): string
 				table.insert(parts, text)
 			end
 		end
+		if isMultiline and expr.tag == TypeTag.Union then
+			return `\n\t| {table.concat(parts, "\n\t| ")}`
+		end
 		return table.concat(parts, sep)
 	elseif expr.tag == TypeTag.Array then
 		local accessPrefix = if expr.access then `{expr.access} ` else ""
 		local inner = if expr.inner then formatType(expr.inner) else "unknown"
 		return `\{ {accessPrefix}{inner} \}`
 	elseif expr.tag == TypeTag.Table then
-		return formatTable(expr)
+		return formatTable(expr, isMultiline)
 	elseif expr.tag == TypeTag.Function then
 		return formatFunction(expr)
 	elseif expr.tag == TypeTag.Typeof then

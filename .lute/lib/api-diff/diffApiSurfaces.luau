@@ -1,5 +1,6 @@
 local diffTypes = require("./diffTypes")
 local enums = require("./enums")
+local formatDeclaration = require("./formatDeclaration")
 local types = require("./types")
 
 local BumpKind = enums.BumpKind
@@ -89,6 +90,7 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 				path = name,
 				message = `Removed value export "{name}"`,
 				before = oldExport.signature,
+				declaration = formatDeclaration(ExportKind.Value, name, oldExport.type),
 			})
 		else
 			diffTypes.diffTypeExprs(oldExport.type, newExport.type, Variance.Covariant, ExportKind.Value, name, changes)
@@ -108,6 +110,7 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 				path = name,
 				message = `Added value export "{name}"`,
 				after = newExport.signature,
+				declaration = formatDeclaration(ExportKind.Value, name, newExport.type),
 			})
 		end
 	end
@@ -132,6 +135,7 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 				path = name,
 				message = `Removed exported type "{name}"`,
 				before = oldType.signature,
+				declaration = formatDeclaration(ExportKind.Type, name, oldType.type, oldType.generics),
 			})
 		else
 			diffTypes.diffGenerics(oldType.generics, newType.generics, ExportKind.Type, name, changes)
@@ -152,6 +156,7 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 				path = name,
 				message = `Added exported type "{name}"`,
 				after = newType.signature,
+				declaration = formatDeclaration(ExportKind.Type, name, newType.type, newType.generics),
 			})
 		end
 	end

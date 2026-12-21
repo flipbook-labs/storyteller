@@ -33,6 +33,12 @@ args:add("json-out", "option", {
 args:add("ir-out", "option", {
 	help = "Write the working tree's extracted API to this file as JSON",
 })
+args:add("sha", "option", {
+	help = "Commit to name in the report. Without it, the report says `working tree`",
+})
+args:add("run-url", "option", {
+	help = "Link to the CI run that made the report, for its footer",
+})
 args:add("repo", "option", {
 	help = "GitHub repository (owner/name) for --pr",
 })
@@ -74,15 +80,19 @@ end
 local repoRoot = path.format(process.cwd())
 local baseRef = args:get("base") or getLatestReleaseTag()
 local entryPath = args:get("entry") or "src/init.luau"
+local sha = args:get("sha")
+local currentRef = if sha then sha:sub(1, 7) else "working tree"
 
 logger.info(`extracting the API at {baseRef}`)
 local baselineSurface = extractRefApiSurface(repoRoot, baseRef, entryPath)
 
 logger.info("extracting the API in the working tree")
-local currentSurface = extractApiSurface(repoRoot, entryPath, "HEAD")
+local currentSurface = extractApiSurface(repoRoot, entryPath, currentRef)
 
 local report = diffApiSurfaces(baselineSurface, currentSurface)
-local markdown = formatMarkdownReport(report)
+local markdown = formatMarkdownReport(report, {
+	runUrl = args:get("run-url"),
+})
 print(markdown)
 
 local markdownOut = args:get("markdown-out")
