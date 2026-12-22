@@ -30,6 +30,18 @@ export type ReservedStoryProps = {
 }
 
 --[[
+	Luau's old solver infers an inline `controls = { ... }` literal as a closed
+	table whose fields do not unify with `StoryControlsSchema`'s indexer, and
+	stories read hydrated control values directly (as in `props.controls.text`)
+	without casts. Used as the default controls type until Storyteller adopts
+	Luau's new solver.
+]]
+-- lute-lint-ignore(no_any)
+export type DefaultStoryControls = {
+	[string]: any,
+}
+
+--[[
 	Stories read their props directly, as in `props.controls.text`. With
 	`unknown` values, every story would need a cast to use a prop, and Luau's old
 	solver, which Storyteller type checks with, would reject the tables of props
@@ -37,7 +49,11 @@ export type ReservedStoryProps = {
 	#194 tracks removing this ignore.
 ]]
 -- lute-lint-ignore(no_any)
-export type StoryProps = {
+export type StoryProps<Controls = DefaultStoryControls> = {
+	container: Instance,
+	controls: Controls,
+	colorMode: StudioTheme?,
+	themeName: StudioTheme?,
 	[string]: any,
 }
 
@@ -94,11 +110,11 @@ export type UnavailableStorybook = {
 	storybook: LoadedStorybook,
 }
 
-export type Story<T> = {
-	story: T | (props: StoryProps) -> T,
+export type Story<T = unknown, Controls = DefaultStoryControls> = {
+	story: T | ((props: StoryProps<Controls>) -> T) | ((target: GuiObject, props: StoryProps<Controls>) -> () -> ()),
 
 	id: string?,
-	controls: StoryControlsSchema?,
+	controls: DefaultStoryControls?,
 	name: string?,
 	packages: StoryPackages?,
 	summary: string?,
@@ -122,14 +138,16 @@ export type StoryDefinitionSource = {
 	props: UnknownDict?,
 }
 
-export type StoryEntry<T> = Story<T> | (props: StoryProps) -> T
+export type StoryEntry<T = unknown, Controls = DefaultStoryControls> =
+	Story<T, Controls>
+	| ((props: StoryProps<Controls>) -> T)
 
-export type StoryGroup<T> = {
-	stories: { StoryEntry<T> } | { [string]: StoryEntry<T> },
+export type StoryGroup<T = unknown, Controls = DefaultStoryControls> = {
+	stories: { StoryEntry<T, Controls> } | { [string]: StoryEntry<T, Controls> },
 
 	name: string?,
 	summary: string?,
-	controls: StoryControlsSchema?,
+	controls: DefaultStoryControls?,
 	packages: StoryPackages?,
 	props: ExtraStoryProps?,
 }
@@ -145,7 +163,7 @@ export type StoryGroupSource = {
 	props: UnknownDict?,
 }
 
-export type StoryModule<T> = Story<T> | StoryGroup<T>
+export type StoryModule<T = unknown, Controls = DefaultStoryControls> = Story<T, Controls> | StoryGroup<T, Controls>
 -- Runtime validation for this type lives in src/validation/validateStoryModuleSource.luau.
 -- Update it and `normalizeStoryModule` in src/loadStoryModuleData.luau when changing variants here.
 export type StoryModuleSource = StoryDefinitionSource | StoryGroupSource

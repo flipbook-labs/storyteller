@@ -1,21 +1,21 @@
 local JestGlobals = require("@pkg/JestGlobals")
 local ModuleLoader = require("@pkg/ModuleLoader")
 
+local Storyteller = require("@self")
+
 local expect = JestGlobals.expect
 local test = JestGlobals.test
 
 test("Storyteller can be required", function()
-	local Storyteller: unknown
+	local required: unknown
 	expect(function()
-		Storyteller = require("@self")
+		required = require("@self")
 	end).never.toThrow()
 
-	expect(Storyteller).toBeDefined()
+	expect(required).toBeDefined()
 end)
 
 test("exposes Storyteller discovery state", function()
-	local Storyteller = require("@self")
-
 	expect(Storyteller.getLoadedStorybooks()).toEqual({})
 	expect(Storyteller.getUnavailableStorybooks()).toEqual({})
 	expect(Storyteller.getOrphanedStoryModules()).toEqual({})
@@ -24,10 +24,116 @@ end)
 test("Storyteller can be required in a ModuleLoader context", function()
 	local loader = ModuleLoader.createModuleLoader()
 
-	local Storyteller: unknown
+	local required: unknown
 	expect(function()
-		Storyteller = loader.require(script.Parent)
+		required = loader.require(script.Parent)
 	end).never.toThrow()
 
-	expect(Storyteller).toBeDefined()
+	expect(required).toBeDefined()
+end)
+
+test("exports generic list controls and authoring types that preserve options", function()
+	local formatSize = function(item: string): string
+		return item:upper()
+	end
+	local sortSizes = function(a: string, b: string): boolean
+		return a < b
+	end
+
+	local selectControl: Storyteller.SelectControl<string> = Storyteller.createSelectControl({ "Small", "Large" }, {
+		default = "Small",
+		tostring = formatSize,
+		sort = sortSizes,
+	})
+	local radioControl: Storyteller.RadioControl<number> = Storyteller.createRadioControl({ 1, 2 }, {
+		default = 1,
+	})
+	local multiSelectControl: Storyteller.MultiSelectControl<string> = Storyteller.createMultiSelectControl(
+		{ "Primary", "Icon" },
+		{
+			default = { "Primary" },
+		}
+	)
+	local checkControl: Storyteller.CheckControl<Enum.Font> = Storyteller.createCheckControl(
+		{ Enum.Font.BuilderSans, Enum.Font.Code },
+		{
+			default = { Enum.Font.BuilderSans },
+		}
+	)
+	local unparameterizedCheck: Storyteller.CheckControl = checkControl
+
+	expect(selectControl.default).toBe("Small")
+	expect(selectControl.tostring).toBe(formatSize)
+	expect(selectControl.sort).toBe(sortSizes)
+	expect(radioControl.default).toBe(1)
+	expect(multiSelectControl.default).toEqual({ "Primary" })
+	expect(unparameterizedCheck.default).toEqual({ Enum.Font.BuilderSans })
+
+	local schema: Storyteller.StoryControlsSchema = {
+		select = selectControl,
+		radio = radioControl,
+		multiSelect = multiSelectControl,
+		check = checkControl,
+	}
+	expect(schema.select).toBe(selectControl)
+
+	type ButtonControls = {
+		label: string,
+		count: number,
+	}
+
+	local extraProps: Storyteller.ExtraStoryProps = {
+		colorMode = "Dark",
+	}
+	local renderedSummary = ""
+	local singleStory: Storyteller.Story<unknown, ButtonControls> = {
+		controls = {
+			label = "Hello",
+			count = 1,
+		},
+		props = extraProps,
+		story = function(target: GuiObject, props: Storyteller.StoryProps<ButtonControls>)
+			local theme: Storyteller.StudioTheme = props.colorMode or props.themeName or "Light"
+			renderedSummary =
+				`{target.Name}:{props.container.Name}:{props.controls.label:upper()}:{props.controls.count + 1}:{theme}`
+			return function() end
+		end,
+	}
+
+	local target = Instance.new("Frame")
+	target.Name = "Target"
+	local container = Instance.new("Frame")
+	container.Name = "Container"
+	local storyFn = singleStory.story :: (target: GuiObject, props: Storyteller.StoryProps<ButtonControls>) -> () -> ()
+	local cleanup = storyFn(target, {
+		container = container,
+		controls = {
+			label = "Hello",
+			count = 1,
+		},
+		colorMode = "Dark",
+	})
+	cleanup()
+	target:Destroy()
+	container:Destroy()
+
+	local defaultStory: Storyteller.Story = {
+		controls = {
+			label = "Hello",
+			select = selectControl,
+		},
+		story = function(props)
+			return `{props.container.Name}:{props.controls.label}`
+		end,
+	}
+	local storyGroup: Storyteller.StoryGroup = {
+		stories = {
+			defaultStory,
+		},
+	}
+	local storyModule: Storyteller.StoryModule = storyGroup
+
+	expect(renderedSummary).toBe("Target:Container:HELLO:2:Dark")
+	expect(singleStory.props).toBe(extraProps)
+	expect((storyModule :: Storyteller.StoryGroup).stories).toEqual({ defaultStory })
 end)
