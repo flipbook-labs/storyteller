@@ -196,4 +196,66 @@ return {}
 
 		assert.eq(extracted.StringMapper.signature, "{ input: string, map: <T>(value: T) -> T, output: { string } }")
 	end)
+
+	suite:case("writes out types the entry module doesn't export where they're used", function()
+		local files: { [string]: string } = {
+			["src/init.luau"] = [[
+local types = require("@self/types")
+
+export type Story<T> = types.Story<T>
+export type Storybook = types.Storybook
+
+return {}
+]],
+			["src/types.luau"] = [[
+local ControlTypes = require("@self/controls/ControlTypes")
+
+export type StoryPackages = {
+	React: unknown,
+}
+
+type Wrapped<T> = {
+	inner: T,
+}
+
+type Tree = {
+	children: { Tree },
+}
+
+export type Story<T> = {
+	story: T,
+}
+
+export type Storybook = {
+	packages: StoryPackages?,
+	controls: ControlTypes.Controls,
+	first: Story<string>,
+	wrapped: Wrapped<number>,
+	tree: Tree,
+}
+
+return {}
+]],
+			["src/controls/ControlTypes.luau"] = [[
+export type Controls = {
+	[string]: boolean,
+}
+
+return {}
+]],
+		}
+		local lookup: types.SourceLookup = {
+			readFile = function(filePath: string): string?
+				return files[filePath]
+			end,
+			resolveModule = resolveFixtureModule,
+		}
+
+		local extracted = extractTypesFromSource("src/init.luau", lookup)
+
+		assert.eq(
+			extracted.Storybook.signature,
+			"{ controls: { [string]: boolean }, first: Story<string>, packages: { React: unknown }?, tree: { children: { Tree } }, wrapped: { inner: number } }"
+		)
+	end)
 end)

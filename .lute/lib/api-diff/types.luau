@@ -43,6 +43,7 @@ export type TypePackExpr = {
 	tail: TypePackExpr?,
 	type: TypeExpr?,
 	name: string?,
+	-- See `GenericParam`.
 	displayName: string?,
 }
 
@@ -50,6 +51,7 @@ export type TypeExpr = {
 	tag: TypeTag,
 	prefix: string?,
 	name: string?,
+	-- See `GenericParam`.
 	displayName: string?,
 	parameters: { TypeExpr }?,
 	value: (string | boolean)?,

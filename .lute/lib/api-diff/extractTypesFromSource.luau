@@ -94,41 +94,6 @@ local function extractGenerics(stmt: syntaxTypes.CstStatTypeAlias): { types.Gene
 	return result
 end
 
-local function inlineLocalAliases(expr: types.TypeExpr, mod: ParsedModule, seen: { [string]: boolean }): types.TypeExpr
-	local function replace(node: types.TypeExpr): types.TypeExpr?
-		if node.prefix == nil and node.name then
-			local localAlias = mod.localTypes[node.name]
-			if localAlias and not localAlias.generics and not localAlias.genericPacks and not seen[node.name] then
-				seen[node.name] = true
-				local expanded = inlineLocalAliases(parseTypeNode(localAlias.type), mod, seen)
-				seen[node.name] = nil
-				return expanded
-			end
-		elseif node.prefix and node.name and mod.requires[node.prefix] then
-			--[[
-				Strip module-import prefixes (`types.StoryProps` -> `StoryProps`)
-				so aliases referenced across files match their public names.
-			]]
-			local parameters: { types.TypeExpr }? = nil
-			if node.parameters then
-				local list: { types.TypeExpr } = {}
-				for _, parameter in node.parameters do
-					table.insert(list, inlineLocalAliases(parameter, mod, seen))
-				end
-				parameters = list
-			end
-			return {
-				tag = TypeTag.Reference,
-				name = node.name,
-				parameters = parameters,
-			}
-		end
-		return nil
-	end
-
-	return mapTypeReferences(expr, replace)
-end
-
 local function extractTypesFromSource(
 	entryPath: string,
 	lookup: types.SourceLookup
@@ -143,6 +108,130 @@ local function extractTypesFromSource(
 		return moduleCache[modulePath]
 	end
 
+	-- The names of the types the entry module exports. It's filled in once the
+	-- entry module has been read.
+	local publicNames: { [string]: boolean } = {}
+
+	-- `seen` holds the aliases being expanded, as `path::Name`, so a type that
+	-- refers to itself stops there.
+	local expandReferences: (expr: types.TypeExpr, modulePath: string, seen: { [string]: boolean }) -> types.TypeExpr
+
+	--[[
+		Works out what an alias's generic parameters stand for when it's used with
+		`arguments`. A parameter left out takes its default, if it has one, and a
+		default can name the parameters before it, as in `<T, U = T>`. Generic packs
+		like `T...` aren't filled in and stay as they are.
+	]]
+	local function bindGenerics(
+		targetPath: string,
+		targetStmt: syntaxTypes.CstStatTypeAlias,
+		arguments: { types.TypeExpr },
+		seen: { [string]: boolean }
+	): { [string]: types.TypeExpr }
+		local bindings: { [string]: types.TypeExpr } = {}
+		for index, generic in extractGenerics(targetStmt) do
+			if generic.isPack then
+				continue
+			end
+			local bound = arguments[index]
+			if not bound and generic.default then
+				bound = substituteGenerics(expandReferences(generic.default, targetPath, seen), bindings)
+			end
+			bindings[generic.name] = bound
+		end
+		return bindings
+	end
+
+	-- Builds the type that an alias in `targetPath` stands for. Returns nil for a
+	-- `typeof` alias when `lookup.resolveTypeof`, which asks luau-lsp, is missing or
+	-- can't resolve it.
+	local function expandAlias(
+		targetPath: string,
+		targetStmt: syntaxTypes.CstStatTypeAlias,
+		arguments: { types.TypeExpr },
+		seen: { [string]: boolean }
+	): types.TypeExpr?
+		local body: types.TypeExpr? = nil
+		if targetStmt.type.tag == "typeof" then
+			local rawExpr = parseTypeNode(targetStmt.type :: syntaxTypes.CstType).raw or ""
+			body = if lookup.resolveTypeof then lookup.resolveTypeof(targetPath, rawExpr) else nil
+		else
+			body = expandReferences(parseTypeNode(targetStmt.type), targetPath, seen)
+		end
+		if not body then
+			return nil
+		end
+		return substituteGenerics(body, bindGenerics(targetPath, targetStmt, arguments, seen))
+	end
+
+	--[[
+		A public type can be built from types the entry module doesn't export, such
+		as a `StoryPackages` defined next to `Storybook`. A change to one of those
+		changes the public type too, so they're written out where they're used.
+		Inside a type, any name the entry module exports stays a name, since each of
+		those is compared on its own. Public types are matched by name only, so a
+		`Story` from any module counts as the public one. A prefix that names one of
+		the module's requires is dropped either way, so `types.Story` reads as
+		`Story`.
+	]]
+	expandReferences = function(expr, modulePath, seen)
+		local mod = getModule(modulePath)
+		if not mod then
+			return expr
+		end
+
+		return mapTypeReferences(expr, function(node: types.TypeExpr, functionGenerics): types.TypeExpr?
+			if not node.name then
+				return nil
+			end
+
+			local targetPath: string? = nil
+			local targetStmt: syntaxTypes.CstStatTypeAlias? = nil
+			if node.prefix == nil then
+				if functionGenerics[node.name] then
+					return nil
+				end
+				targetPath = modulePath
+				targetStmt = mod.localTypes[node.name]
+					or if publicNames[node.name] then nil else mod.exportedTypes[node.name]
+			elseif mod.requires[node.prefix] then
+				targetPath = mod.requires[node.prefix]
+				local targetMod = getModule(mod.requires[node.prefix])
+				targetStmt = if targetMod and not publicNames[node.name]
+					then targetMod.exportedTypes[node.name]
+					else nil
+			else
+				return nil
+			end
+
+			local arguments: { types.TypeExpr } = {}
+			if node.parameters then
+				for _, parameter in node.parameters do
+					table.insert(arguments, expandReferences(parameter, modulePath, seen))
+				end
+			end
+
+			local key = `{targetPath}::{node.name}`
+			if targetPath and targetStmt and not seen[key] then
+				local innerSeen = table.clone(seen)
+				innerSeen[key] = true
+				local expanded = expandAlias(targetPath, targetStmt, arguments, innerSeen)
+				if expanded then
+					return expanded
+				end
+			end
+
+			if node.prefix then
+				return {
+					tag = TypeTag.Reference,
+					name = node.name,
+					parameters = if node.parameters then arguments else nil,
+				}
+			end
+			return nil
+		end)
+	end
+
 	local function resolveAliasBody(
 		exportName: string,
 		modulePath: string,
@@ -154,38 +243,16 @@ local function extractTypesFromSource(
 			return parseTypeNode(stmt.type)
 		end
 
-		--[[
-			Follows this alias to the one it names, such as `types.Story<string>`,
-			and fills in that alias's generic parameters with the type arguments
-			given here. A parameter left out takes its default, if it has one, and
-			a default can name the parameters before it, as in `<T, U = T>`.
-		]]
+		-- Follows this alias to the one it names, such as `types.Story<string>`,
+		-- and fills in that alias's generic parameters with the type arguments
+		-- given here.
 		local function followAlias(targetPath: string, targetStmt: syntaxTypes.CstStatTypeAlias): types.TypeExpr
 			local body = resolveAliasBody(exportName, targetPath, targetStmt, visited)
-			local arguments = parseTypeNode(stmt.type).parameters or {}
-			local targetMod = getModule(targetPath)
-
-			local bindings: { [string]: types.TypeExpr } = {}
-			local hasBindings = false
-			for index, generic in extractGenerics(targetStmt) do
-				if generic.isPack then
-					continue
-				end
-				local argument = arguments[index]
-				local bound = if argument
-					then inlineLocalAliases(argument, mod, {})
-					elseif generic.default and targetMod then substituteGenerics(
-						inlineLocalAliases(generic.default, targetMod, {}),
-						bindings
-					)
-					else nil
-				if bound then
-					bindings[generic.name] = bound
-					hasBindings = true
-				end
+			local arguments: { types.TypeExpr } = {}
+			for _, argument in parseTypeNode(stmt.type).parameters or {} do
+				table.insert(arguments, expandReferences(argument, modulePath, {}))
 			end
-
-			return if hasBindings then substituteGenerics(body, bindings) else body
+			return substituteGenerics(body, bindGenerics(targetPath, targetStmt, arguments, {}))
 		end
 
 		if stmt.type.tag == "reference" and stmt.type.prefix then
@@ -222,7 +289,7 @@ local function extractTypesFromSource(
 			return parseTypeNode(stmt.type :: syntaxTypes.CstType)
 		end
 
-		return inlineLocalAliases(parseTypeNode(stmt.type), mod, {})
+		return expandReferences(parseTypeNode(stmt.type), modulePath, table.clone(visited))
 	end
 
 	local entryMod = getModule(entryPath)
@@ -232,6 +299,9 @@ local function extractTypesFromSource(
 			message = `Could not read entry module {entryPath}`,
 		})
 		return {}, warnings
+	end
+	for name in entryMod.exportedTypes do
+		publicNames[name] = true
 	end
 
 	local result: { [string]: types.TypeExport } = {}
