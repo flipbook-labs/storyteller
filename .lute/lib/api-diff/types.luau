@@ -8,8 +8,14 @@ export type TypeTag = enums.TypeTag
 export type TypePackTag = enums.TypePackTag
 export type Variance = enums.Variance
 
+--[[
+	While two types are compared, each generic parameter is named after its
+	position, and `displayName` keeps the name from the source. See
+	`canonicalizeGenerics`.
+]]
 export type GenericParam = {
 	name: string,
+	displayName: string?,
 	isPack: boolean,
 	default: TypeExpr?,
 }
@@ -37,12 +43,14 @@ export type TypePackExpr = {
 	tail: TypePackExpr?,
 	type: TypeExpr?,
 	name: string?,
+	displayName: string?,
 }
 
 export type TypeExpr = {
 	tag: TypeTag,
 	prefix: string?,
 	name: string?,
+	displayName: string?,
 	parameters: { TypeExpr }?,
 	value: (string | boolean)?,
 	inner: TypeExpr?,

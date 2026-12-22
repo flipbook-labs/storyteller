@@ -1,16 +1,13 @@
+local canonicalizeGenerics = require("./canonicalizeGenerics")
 local diffTypes = require("./diffTypes")
 local enums = require("./enums")
 local formatDeclaration = require("./formatDeclaration")
-local formatType = require("./formatType")
-local mapTypeReferences = require("./mapTypeReferences")
-local substituteGenerics = require("./substituteGenerics")
 local types = require("./types")
 
 local BumpKind = enums.BumpKind
 local ChangeKind = enums.ChangeKind
 local ExportKind = enums.ExportKind
 local Severity = enums.Severity
-local TypeTag = enums.TypeTag
 local Variance = enums.Variance
 
 local function getSortedKeys<T>(map: { [string]: T }): { string }
@@ -43,66 +40,6 @@ local function isComparable(
 	name: string
 ): boolean
 	return isResolved(baseline, exportKind, name) and isResolved(current, exportKind, name)
-end
-
---[[
-	Callers pass a type's generic arguments by position, so renaming a parameter
-	doesn't change anything for them. This gives the baseline's parameters the
-	names they have now, so that `Box<T> = { value: T }` and `Box<U> = { value: U }`
-	compare as equal.
-
-	A new name can clash with a generic that a function type inside declares. In
-	`Box<T> = { make: <U>() -> T }`, renaming `T` to `U` would make `make` return
-	its own `U`. When that would happen, the baseline keeps its names, and the
-	rename shows up as a change.
-]]
-local function matchGenericNames(old: types.TypeExport, new: types.TypeExport): types.TypeExport
-	local bindings: { [string]: types.TypeExpr } = {}
-	local hasRenames = false
-	for index, param in old.generics do
-		local newParam = new.generics[index]
-		if newParam and not param.isPack and not newParam.isPack and newParam.name ~= param.name then
-			bindings[param.name] = {
-				tag = TypeTag.Reference,
-				name = newParam.name,
-			}
-			hasRenames = true
-		end
-	end
-	if not hasRenames then
-		return old
-	end
-
-	local hasClash = false
-	mapTypeReferences(old.type, function(node: types.TypeExpr, functionGenerics): types.TypeExpr?
-		local name = if node.prefix == nil then node.name else nil
-		local binding = if name then bindings[name] else nil
-		if name and binding and binding.name and functionGenerics[binding.name] and not functionGenerics[name] then
-			hasClash = true
-		end
-		return nil
-	end)
-	if hasClash then
-		return old
-	end
-
-	local generics: { types.GenericParam } = {}
-	for _, param in old.generics do
-		local binding = bindings[param.name]
-		table.insert(generics, {
-			name = if binding and binding.name then binding.name else param.name,
-			isPack = param.isPack,
-			default = if param.default then substituteGenerics(param.default, bindings) else nil,
-		})
-	end
-
-	local renamedType = substituteGenerics(old.type, bindings)
-	return {
-		name = old.name,
-		generics = generics,
-		type = renamedType,
-		signature = formatType(renamedType),
-	}
 end
 
 local function computeBump(changes: { types.ApiChange }): (types.BumpKind, boolean)
@@ -157,7 +94,9 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 				declaration = formatDeclaration(ExportKind.Value, name, oldExport.type),
 			})
 		else
-			diffTypes.diffTypeExprs(oldExport.type, newExport.type, Variance.Covariant, ExportKind.Value, name, changes)
+			local oldValue = canonicalizeGenerics(oldExport.type)
+			local newValue = canonicalizeGenerics(newExport.type)
+			diffTypes.diffTypeExprs(oldValue, newValue, Variance.Covariant, ExportKind.Value, name, changes)
 		end
 	end
 
@@ -191,9 +130,6 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 		end
 		local oldType = baseline.types[name]
 		local newType = current.types[name]
-		if newType then
-			oldType = matchGenericNames(oldType, newType)
-		end
 		if not newType then
 			table.insert(changes, {
 				exportKind = ExportKind.Type,
@@ -205,8 +141,10 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 				declaration = formatDeclaration(ExportKind.Type, name, oldType.type, oldType.generics),
 			})
 		else
-			diffTypes.diffGenerics(oldType.generics, newType.generics, ExportKind.Type, name, changes)
-			diffTypes.diffTypeExprs(oldType.type, newType.type, Variance.Invariant, ExportKind.Type, name, changes)
+			local oldBody, oldGenerics = canonicalizeGenerics(oldType.type, oldType.generics)
+			local newBody, newGenerics = canonicalizeGenerics(newType.type, newType.generics)
+			diffTypes.diffGenerics(oldGenerics, newGenerics, ExportKind.Type, name, changes)
+			diffTypes.diffTypeExprs(oldBody, newBody, Variance.Invariant, ExportKind.Type, name, changes)
 		end
 	end
 

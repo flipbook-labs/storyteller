@@ -1,5 +1,6 @@
 local enums = require("./enums")
 local formatType = require("./formatType")
+local formatTypeKey = require("./formatTypeKey")
 local types = require("./types")
 
 local ChangeKind = enums.ChangeKind
@@ -32,10 +33,10 @@ local function getUnionMemberSet(expr: types.TypeExpr): { [string]: types.TypeEx
 	local set: { [string]: types.TypeExpr } = {}
 	if expr.tag == TypeTag.Union and expr.members then
 		for _, member in expr.members do
-			set[formatType(member)] = member
+			set[formatTypeKey(member)] = member
 		end
 	else
-		set[formatType(expr)] = expr
+		set[formatTypeKey(expr)] = expr
 	end
 	return set
 end
@@ -100,10 +101,12 @@ local function diffGenerics(
 	-- the default breaks that caller.
 	for index, oldParam in beforeList do
 		local newParam = afterList[index]
+		local oldKey = if oldParam.default then formatTypeKey(oldParam.default) else nil
+		local newKey = if newParam.default then formatTypeKey(newParam.default) else nil
 		local oldDefault = if oldParam.default then formatType(oldParam.default) else nil
 		local newDefault = if newParam.default then formatType(newParam.default) else nil
-		local genericPath = `{path}<{newParam.name}>`
-		if oldDefault == newDefault then
+		local genericPath = `{path}<{newParam.displayName or newParam.name}>`
+		if oldKey == newKey then
 			continue
 		elseif not newDefault then
 			pushChange(
@@ -145,9 +148,18 @@ local function diffGenerics(
 		local added = afterList[index]
 		local severity = if added.default then Severity.Additive else Severity.Breaking
 		local message = if added.default
-			then `Added defaulted generic parameter "{added.name}"`
-			else `Added required generic parameter "{added.name}"`
-		pushChange(changes, exportKind, ChangeKind.Added, severity, `{path}<{added.name}>`, message, nil, nil)
+			then `Added defaulted generic parameter "{added.displayName or added.name}"`
+			else `Added required generic parameter "{added.displayName or added.name}"`
+		pushChange(
+			changes,
+			exportKind,
+			ChangeKind.Added,
+			severity,
+			`{path}<{added.displayName or added.name}>`,
+			message,
+			nil,
+			nil
+		)
 	end
 end
 
@@ -256,11 +268,13 @@ local function getPackTail(pack: types.TypePackExpr?): types.TypePackExpr?
 	return pack
 end
 
-local function formatPackTail(pack: types.TypePackExpr): string
+local function formatPackTail(pack: types.TypePackExpr, isKey: boolean?): string
 	if pack.tag == TypePackTag.Variadic then
-		return `...{if pack.type then formatType(pack.type) else "unknown"}`
+		local format = if isKey then formatTypeKey else formatType
+		return `...{if pack.type then format(pack.type) else "unknown"}`
 	end
-	return `{pack.name or "T"}...`
+	local name = if isKey then pack.name else pack.displayName or pack.name
+	return `{name or "T"}...`
 end
 
 local function diffPackTails(
@@ -299,7 +313,7 @@ local function diffPackTails(
 		local isBothVariadic = beforeTail.tag == TypePackTag.Variadic and afterTail.tag == TypePackTag.Variadic
 		if isBothVariadic and beforeTail.type and afterTail.type then
 			diffTypeExprs(beforeTail.type, afterTail.type, variance, exportKind, path, changes)
-		elseif formatPackTail(beforeTail) ~= formatPackTail(afterTail) then
+		elseif formatPackTail(beforeTail, true) ~= formatPackTail(afterTail, true) then
 			pushChange(
 				changes,
 				exportKind,
@@ -446,16 +460,16 @@ local function diffUnions(
 	local removed: { string } = {}
 	local shared = 0
 
-	for key in afterSet do
+	for key, member in afterSet do
 		if beforeSet[key] then
 			shared += 1
 		else
-			table.insert(added, key)
+			table.insert(added, formatType(member))
 		end
 	end
-	for key in beforeSet do
+	for key, member in beforeSet do
 		if not afterSet[key] then
-			table.insert(removed, key)
+			table.insert(removed, formatType(member))
 		end
 	end
 
@@ -512,18 +526,18 @@ diffTypeExprs = function(
 	path: string,
 	changes: { types.ApiChange }
 )
-	local beforeSig = formatType(before)
-	local afterSig = formatType(after)
-	if beforeSig == afterSig then
+	if formatTypeKey(before) == formatTypeKey(after) then
 		return
 	end
+	local beforeSig = formatType(before)
+	local afterSig = formatType(after)
 
 	local wasOptional = isOptionalExpr(before)
 	local isOptional = isOptionalExpr(after)
 	if wasOptional ~= isOptional then
 		local beforeInner = unwrapOptional(before)
 		local afterInner = unwrapOptional(after)
-		if formatType(beforeInner) == formatType(afterInner) then
+		if formatTypeKey(beforeInner) == formatTypeKey(afterInner) then
 			if wasOptional and not isOptional then
 				local severity = if variance == Variance.Covariant then Severity.NonBreaking else Severity.Breaking
 				local message = if variance == Variance.Covariant
