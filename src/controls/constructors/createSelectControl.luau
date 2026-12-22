@@ -2,21 +2,17 @@ local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
 local assertControl = require("@root/controls/validation/assertControl")
 
-type SelectControl = ControlTypes.SelectControl
-type SelectOptions = ControlTypes.SelectOptions
-type StoryControlValue = ControlTypes.StoryControlValue
+type SelectControl<T> = ControlTypes.SelectControl<T>
+type SelectOptions<T> = ControlTypes.SelectOptions<T>
 
-local function createSelectControl(items: { StoryControlValue }, options: SelectOptions?): SelectControl
-	local control: SelectControl = {
+local function createSelectControl<T>(items: { T }, options: SelectOptions<T>?): SelectControl<T>
+	local control: SelectControl<T> = {
 		type = ControlType.Select,
 		items = items,
+		default = if options then options.default else nil,
+		tostring = if options then options.tostring else nil,
+		sort = if options then options.sort else nil,
 	}
-
-	if options then
-		for k, v in options do
-			control[k] = v
-		end
-	end
 
 	assertControl(ControlType.Select, control)
 
