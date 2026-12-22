@@ -1,5 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
+local assertControl = require("@root/controls/validation/assertControl")
 
 type ColorControl = ControlTypes.ColorControl
 
@@ -9,7 +10,7 @@ local function createColorControl(default: Color3?): ColorControl
 		default = default,
 	}
 
-	ControlTypes.ColorControl:assert(control)
+	assertControl(ControlType.Color, control)
 
 	return control
 end

@@ -8,6 +8,8 @@ local loadStorybookModule = require("@root/loadStorybookModule")
 local migrateControlsSchema = require("@root/controls/migrateControlsSchema")
 local migrateLegacyPackages = require("@root/migrateLegacyPackages")
 local types = require("@root/types")
+local validateStoryDefinitionSource = require("@root/validation/validateStoryDefinitionSource")
+local validateStoryModuleSource = require("@root/validation/validateStoryModuleSource")
 
 type LoadedStory<T> = types.LoadedStory<T>
 type LoadedStorybook = types.LoadedStorybook
@@ -67,14 +69,15 @@ local function parseStoryEntry(
 	fallbackDescription: string
 ): StoryDefinitionSource
 	local definition: unknown = if typeof(entry) == "table" then entry else { story = entry }
-	local isValid, message = types.IStoryDefinitionSource(definition)
-	if not isValid then
+	local problem = validateStoryDefinitionSource(definition)
+	if problem then
 		local fields = definition :: UnknownDict
 		local label = fields.id or fields.name
 		local description = if typeof(label) == "string" then `"{label}"` else fallbackDescription
 		error(
 			`Story {description} is malformed. Check the source of {storyModule:GetFullName()} and make sure its `
-				.. `properties are correct. Error: {message}`
+				.. `properties are correct. Error: {problem}`,
+			0
 		)
 	end
 	-- The schema check above guarantees this shape.
@@ -128,11 +131,12 @@ local function normalizeStoryModule(requiredStory: unknown, storyModule: ModuleS
 		}
 	end
 
-	local isValid, message = types.IStoryModuleSource(requiredStory)
-	if not isValid then
+	local problem = validateStoryModuleSource(requiredStory)
+	if problem then
 		error(
 			`Story is malformed. Check the source of {storyModule:GetFullName()} and make sure its properties are `
-				.. `correct. Error: {message}`
+				.. `correct. Error: {problem}`,
+			0
 		)
 	end
 
@@ -140,7 +144,7 @@ local function normalizeStoryModule(requiredStory: unknown, storyModule: ModuleS
 	-- module shapes, and the checks below decide which one.
 	local fields = requiredStory :: UnknownDict
 	if fields.story ~= nil and fields.stories ~= nil then
-		error("Story is malformed. A Story module cannot define both `story` and `stories`")
+		error("Story is malformed. A Story module cannot define both `story` and `stories`", 0)
 	end
 
 	if fields.stories == nil then
@@ -165,7 +169,8 @@ local function normalizeStoryModule(requiredStory: unknown, storyModule: ModuleS
 					error(
 						`Story is malformed. Two Stories named "{definition.name}" collide. Rename one Story or give them distinct `
 							.. "`id` values. Source: "
-							.. storyModule:GetFullName()
+							.. storyModule:GetFullName(),
+						0
 					)
 				end
 				seenNames[definition.name] = true
@@ -177,7 +182,7 @@ local function normalizeStoryModule(requiredStory: unknown, storyModule: ModuleS
 		local keys: { string } = {}
 		for key in group.stories do
 			if typeof(key) ~= "string" then
-				error("Story is malformed. `stories` must be an array or a dictionary with string keys")
+				error("Story is malformed. `stories` must be an array or a dictionary with string keys", 0)
 			end
 			table.insert(keys, key)
 		end
@@ -193,13 +198,13 @@ local function normalizeStoryModule(requiredStory: unknown, storyModule: ModuleS
 	end
 
 	if #normalized == 0 then
-		error("Story is malformed. `stories` must contain at least one story")
+		error("Story is malformed. `stories` must contain at least one story", 0)
 	end
 
 	local seenIds: { [string]: boolean } = {}
 	for _, story in normalized do
 		if seenIds[story.id] then
-			error(`Story is malformed. Story id "{story.id}" is duplicated in {storyModule:GetFullName()}`)
+			error(`Story is malformed. Story id "{story.id}" is duplicated in {storyModule:GetFullName()}`, 0)
 		end
 		seenIds[story.id] = true
 	end

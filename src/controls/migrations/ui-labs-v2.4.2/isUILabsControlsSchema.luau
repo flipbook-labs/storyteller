@@ -1,28 +1,30 @@
-local gt = require("@pkg/GreenTea")
-
-local UILabsControl = gt.struct({
-	EntryType = gt.literal("Control"),
-	Type = gt.string(),
-})
+local Sift = require("@pkg/Sift")
 
 -- UI Labs converts plain primitives and Color3 values alongside explicit
 -- `UILabs.*` controls in the same `controls` table.
-local PlainControlValue = gt.union(gt.boolean(), gt.number(), gt.string(), gt.Color3())
+local function isPlainControlValue(value: unknown): boolean
+	local valueType = typeof(value)
+	return valueType == "boolean" or valueType == "number" or valueType == "string" or valueType == "Color3"
+end
 
-local UILabsControlsDict = gt.dictionary(gt.string(), gt.union(UILabsControl, PlainControlValue))
-
-local UILabsControlsSchema = gt.withCustom(UILabsControlsDict, function(input: typeof(UILabsControlsDict))
-	for _, entry in input do
-		if typeof(entry) == "table" and entry.EntryType == "Control" then
-			return true, nil
-		end
+local function isUILabsControl(value: unknown): boolean
+	if typeof(value) ~= "table" then
+		return false
 	end
 
-	return false, "expected at least one UI Labs control"
-end, "UILabsControlsSchema")
+	local tbl = value :: { [unknown]: unknown }
+	return rawget(tbl, "EntryType") == "Control" and typeof(rawget(tbl, "Type")) == "string"
+end
 
-local function isUILabsControlsSchema(schema: unknown): (boolean, gt.Cause?)
-	return gt.build(UILabsControlsSchema):matches(schema)
+local function isUILabsControlsSchema(schema: unknown): boolean
+	if typeof(schema) ~= "table" then
+		return false
+	end
+
+	local tbl = schema :: { [unknown]: unknown }
+	return Sift.Dictionary.every(tbl, function(value, key)
+		return typeof(key) == "string" and (isUILabsControl(value) or isPlainControlValue(value))
+	end) and Sift.Dictionary.some(tbl, isUILabsControl)
 end
 
 return isUILabsControlsSchema

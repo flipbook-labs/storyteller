@@ -5,6 +5,7 @@ local describeLoadError = require("@root/describeLoadError")
 local excludeFromCharmFreeze = require("@root/stores/excludeFromCharmFreeze")
 local migrateLegacyPackages = require("@root/migrateLegacyPackages")
 local types = require("@root/types")
+local validateStorybook = require("@root/validation/validateStorybook")
 
 type LoadedStorybook = types.LoadedStorybook
 type ModuleLoader = ModuleLoader.ModuleLoader
@@ -40,20 +41,21 @@ local function loadStorybookModule(module: ModuleScript, providedLoader: ModuleL
 	-- story still gets the table its author wrote.
 	if typeof(result) == "table" then
 		result = table.clone(result)
-	end
 
-	do -- Roblox internal. This behavior may be removed without notice.
-		if not result.storyRoots and result.storyRoot then
-			-- Some storybooks use `storyRoot: Instance` instead of a
-			-- `storyRoots` array.
-			result.storyRoots = { result.storyRoot }
-			result.storyRoot = nil
+		do -- Roblox internal. This behavior may be removed without notice.
+			if not result.storyRoots and result.storyRoot then
+				-- Some storybooks use `storyRoot: Instance` instead of a
+				-- `storyRoots` array.
+				result.storyRoots = { result.storyRoot }
+				result.storyRoot = nil
+			end
 		end
 	end
 
-	local isStorybook, message = types.IStorybook(result)
-
-	assert(isStorybook, `failed to load storybook {module:GetFullName()}: {message}`)
+	local storybookError = validateStorybook(result)
+	if storybookError then
+		error(`failed to load storybook {module:GetFullName()}: {storybookError}`, 0)
+	end
 
 	if not result.packages then
 		result.packages = migrateLegacyPackages(result)
@@ -102,7 +104,7 @@ local function loadStorybookModule(module: ModuleScript, providedLoader: ModuleL
 
 	result.source = module
 
-	-- IStorybook checked the shape above.
+	-- validateStorybook checked the shape above.
 	return (result :: unknown) :: LoadedStorybook
 end
 

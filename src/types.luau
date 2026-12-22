@@ -1,6 +1,4 @@
 local ModuleLoader = require("@pkg/ModuleLoader")
-local gt = require("@pkg/GreenTea")
-local t = require("@pkg/t")
 
 local ControlTypes = require("@root/controls/ControlTypes")
 local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
@@ -11,8 +9,6 @@ export type StoryModuleRequestPriority = StoryModuleRequestPriority.StoryModuleR
 
 export type StoryControlsSchema = ControlTypes.StoryControlsSchema
 export type StoryControls = ControlTypes.StoryControls
-
-local types = {}
 
 export type StudioTheme = "Light" | "Dark"
 
@@ -72,6 +68,8 @@ export type StoryPackages = {
 type MapStoryFn = (story: unknown) -> (props: StoryProps) -> unknown
 type MapDefinitionFn = (story: unknown) -> unknown
 
+-- Runtime validation for this type lives in src/validation/validateStorybook.luau.
+-- Update it when changing `storyRoots`, `name`, or `packages`.
 export type Storybook = {
 	storyRoots: { Instance },
 
@@ -80,11 +78,6 @@ export type Storybook = {
 	mapStory: MapStoryFn?,
 	mapDefinition: MapDefinitionFn?,
 }
-types.IStorybook = t.interface({
-	storyRoots = t.array(t.Instance),
-	name = t.optional(t.string),
-	packages = t.optional(t.map(t.string, t.any)),
-})
 
 export type LoadedStorybook = {
 	name: string,
@@ -111,21 +104,23 @@ export type Story<T> = {
 	summary: string?,
 	props: ExtraStoryProps?,
 }
--- A dictionary read from Story source before its values have been checked.
-local UnknownDict = gt.dictionary(gt.string(), gt.unknown())
-export type UnknownDict = typeof(UnknownDict)
 
-local StoryDefinitionSource = gt.struct({
-	story = gt.unknown(),
-	id = gt.optional(gt.string()),
-	name = gt.optional(gt.string()),
-	summary = gt.optional(gt.string()),
-	controls = gt.optional(UnknownDict),
-	packages = gt.optional(UnknownDict),
-	props = gt.optional(UnknownDict),
-})
-types.IStoryDefinitionSource = gt.build(StoryDefinitionSource)
-export type StoryDefinitionSource = typeof(StoryDefinitionSource)
+-- A dictionary read from Story source before its values have been checked.
+export type UnknownDict = {
+	[string]: unknown,
+}
+
+-- Runtime validation for this type lives in src/validation/validateStoryDefinitionSource.luau.
+-- Update it when changing fields here.
+export type StoryDefinitionSource = {
+	story: unknown,
+	id: string?,
+	name: string?,
+	summary: string?,
+	controls: UnknownDict?,
+	packages: UnknownDict?,
+	props: UnknownDict?,
+}
 
 export type StoryEntry<T> = Story<T> | (props: StoryProps) -> T
 
@@ -138,24 +133,22 @@ export type StoryGroup<T> = {
 	packages: StoryPackages?,
 	props: ExtraStoryProps?,
 }
-local StoryGroupSource = gt.struct({
-	-- Key discipline (array or string-keyed dictionary) is enforced by
-	-- normalizeStoryModule so mixed keys surface an actionable error instead
-	-- of a generic union failure.
-	stories = gt.table({ [gt.unknown()] = gt.unknown() }),
-	name = gt.optional(gt.string()),
-	summary = gt.optional(gt.string()),
-	controls = gt.optional(UnknownDict),
-	packages = gt.optional(UnknownDict),
-	props = gt.optional(UnknownDict),
-})
-types.IStoryGroupSource = gt.build(StoryGroupSource)
-export type StoryGroupSource = typeof(StoryGroupSource)
+
+-- Runtime validation for this type lives in src/validation/validateStoryModuleSource.luau.
+-- Update it when changing fields here.
+export type StoryGroupSource = {
+	stories: { [unknown]: unknown },
+	name: string?,
+	summary: string?,
+	controls: UnknownDict?,
+	packages: UnknownDict?,
+	props: UnknownDict?,
+}
 
 export type StoryModule<T> = Story<T> | StoryGroup<T>
-local StoryModuleSource = gt.union(StoryDefinitionSource, StoryGroupSource)
-types.IStoryModuleSource = gt.build(StoryModuleSource)
-export type StoryModuleSource = typeof(StoryModuleSource)
+-- Runtime validation for this type lives in src/validation/validateStoryModuleSource.luau.
+-- Update it and `normalizeStoryModule` in src/loadStoryModuleData.luau when changing variants here.
+export type StoryModuleSource = StoryDefinitionSource | StoryGroupSource
 
 export type LoadedStory<T> = {
 	id: string,
@@ -203,4 +196,4 @@ export type StoryModuleRecords = {
 	},
 }
 
-return types
+return nil

@@ -1,5 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
+local assertControl = require("@root/controls/validation/assertControl")
 
 type RadioControl = ControlTypes.RadioControl
 type RadioOptions = ControlTypes.RadioOptions
@@ -17,7 +18,7 @@ local function createRadioControl(items: { StoryControlValue }, options: RadioOp
 		end
 	end
 
-	ControlTypes.RadioControl:assert(control)
+	assertControl(ControlType.Radio, control)
 
 	return control
 end
