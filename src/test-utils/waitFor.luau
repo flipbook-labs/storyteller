@@ -1,4 +1,4 @@
-type Options = {
+export type Options = {
 	timeout: number?,
 	interval: number?,
 }
@@ -22,7 +22,7 @@ local function waitFor(callback: () -> (), options: Options?)
 			return
 		end
 
-		lastError = err
+		lastError = tostring(err)
 
 		if elapsed >= timeout then
 			error(lastError, 2)

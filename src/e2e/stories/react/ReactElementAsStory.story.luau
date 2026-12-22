@@ -1,9 +1,9 @@
 local React = require("@pkg/React")
 
-local function ReactTextLabel()
-	return React.createElement("TextLabel", {
+local function ReactTextLabel(): React.ReactNode
+	return (React.createElement("TextLabel", {
 		Text = "Hello, World!",
-	})
+	}) :: unknown) :: React.ReactNode
 end
 
 return {

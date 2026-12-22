@@ -13,9 +13,9 @@ local function createMultiSelectControl(items: { StoryControlValue }, options: M
 	}
 
 	if options then
-		for k, v in options do
-			control[k] = v
-		end
+		control.default = options.default
+		control.tostring = options.tostring
+		control.sort = options.sort
 	end
 
 	assertControl(ControlType.MultiSelect, control)

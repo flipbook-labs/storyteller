@@ -125,6 +125,7 @@ test("update the GuiObject on arg changes", function()
 	lifecycle.update(controls)
 
 	button = container:FindFirstChildWhichIsA("TextButton")
+	assert(button, "no button found")
 
 	expect(button.Text).toBe("Enabled")
 end)

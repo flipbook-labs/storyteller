@@ -20,7 +20,7 @@ local function StoryContainer(props: {
 	controls: StoryControls?,
 	extraProps: ExtraStoryProps?,
 	onError: ((message: string) -> ())?,
-})
+}): React.ReactNode
 	local ref = useRef<<Frame?>>(nil)
 	local lifecycle = useRef<<RenderLifecycle?>>(nil)
 	local prevStory = usePrevious(props.story)
@@ -32,30 +32,38 @@ local function StoryContainer(props: {
 			return
 		end
 
-		if not ref.current then
+		local container = ref.current
+		if not container then
 			return
 		end
 
-		local success, result = xpcall(function()
-			lifecycle.current = render(ref.current, props.story, props.extraProps)
-		end, debug.traceback)
+		local errMessage: string?
+		local success = xpcall(function()
+			lifecycle.current = render(container, props.story, props.extraProps)
+		end, function(err: unknown)
+			errMessage = debug.traceback(tostring(err), 2)
+		end)
 
 		if not success and props.onError then
-			props.onError(result)
+			props.onError(errMessage or "Unknown error")
 		end
 	end, { props.story, props.extraProps, props.onError } :: { unknown })
 
 	local update = useCallback(function()
-		if not lifecycle.current then
+		local currentLifecycle = lifecycle.current
+		if not currentLifecycle then
 			return
 		end
 
-		local success, result = xpcall(function()
-			lifecycle.current.update(props.controls, props.extraProps)
-		end, debug.traceback)
+		local errMessage: string?
+		local success = xpcall(function()
+			currentLifecycle.update(props.controls, props.extraProps)
+		end, function(err: unknown)
+			errMessage = debug.traceback(tostring(err), 2)
+		end)
 
 		if not success and props.onError then
-			props.onError(result)
+			props.onError(errMessage or "Unknown error")
 		end
 	end, { props.controls, props.extraProps, props.onError } :: { unknown })
 
@@ -84,11 +92,14 @@ local function StoryContainer(props: {
 			container, so the container is cleared here. Otherwise the old
 			Story's instances would stay next to the next Story's.
 		]]
-		local success, result = xpcall(function()
+		local errMessage: string?
+		local success = xpcall(function()
 			previousLifecycle.unmount()
-		end, debug.traceback)
+		end, function(err: unknown)
+			errMessage = debug.traceback(tostring(err), 2)
+		end)
 		if not success then
-			logger.warn("failed to unmount story", result)
+			logger.warn("failed to unmount story", errMessage)
 			if ref.current then
 				ref.current:ClearAllChildren()
 			end
@@ -148,11 +159,15 @@ local function StoryContainer(props: {
 		} :: { unknown }
 	)
 
-	return React.createElement("Frame", {
-		Size = UDim2.fromScale(1, 1),
-		BackgroundTransparency = 1,
-		ref = ref,
-	})
+	-- react-lua's `ReactElement<P, T>` has an invariant `props` field that
+	-- Luau's new solver rejects where `React.ReactNode` is expected.
+	return (
+		React.createElement("Frame", {
+			Size = UDim2.fromScale(1, 1),
+			BackgroundTransparency = 1,
+			ref = ref,
+		}) :: unknown
+	) :: React.ReactNode
 end
 
 return StoryContainer

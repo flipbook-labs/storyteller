@@ -162,7 +162,7 @@ local CASES: { [string]: Case } = {
 
 local CLEANUP_ATTRIBUTE = "UILabsFixtureCleanup"
 
-local storybook = loadStorybookModule(script.Parent["UILabs.storybook"])
+local storybook = loadStorybookModule((script.Parent :: Instance):FindFirstChild("UILabs.storybook") :: ModuleScript)
 
 local storyModulesByName: { [string]: ModuleScript } = {}
 for _, storyModule in findStoryModulesForStorybook(storybook) do
@@ -173,7 +173,8 @@ end
 -- so this waits two frames for them.
 local function waitForRender(story: types.LoadedStory<unknown>)
 	if story.packages and story.packages.ReactRoblox then
-		story.packages.ReactRoblox.act(function()
+		local reactRoblox = story.packages.ReactRoblox :: { act: (callback: () -> ()) -> () }
+		reactRoblox.act(function()
 			task.wait()
 		end)
 	else

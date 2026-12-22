@@ -81,7 +81,7 @@ local function render<T>(container: Instance, story: LoadedStory<T>, initialExtr
 			controls = hydratedControls,
 		}
 
-		local props: StoryProps = Sift.Dictionary.join({
+		local props = Sift.Dictionary.join({
 			--[[
 				DEPRECATED: Use `colorMode`, which hosts supply as an extra prop.
 				Stories that still read `theme` get this fixed value when the host
@@ -89,7 +89,7 @@ local function render<T>(container: Instance, story: LoadedStory<T>, initialExtr
 				tell when the host leaves it unset.
 			]]
 			theme = "Dark",
-		}, extraProps, story.props, reservedStoryProps)
+		}, extraProps, story.props, reservedStoryProps) :: StoryProps
 
 		if renderer.transformProps then
 			props = renderer.transformProps(props, prevProps)

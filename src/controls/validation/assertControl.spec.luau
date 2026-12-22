@@ -1,3 +1,4 @@
+local ControlTypes = require("@root/controls/ControlTypes")
 local JestGlobals = require("@pkg/JestGlobals")
 
 local createBooleanControl = require("@root/controls/constructors/createBooleanControl")
@@ -73,7 +74,7 @@ describe("control constructors produce readable validation errors", function()
 		end).toThrow(`Invalid Select control: value "C" not found in "items"`)
 
 		expect(function()
-			createSelectControl(({ "A" :: unknown, {} } :: unknown) :: { string })
+			createSelectControl(({ "A" :: unknown, {} } :: unknown) :: { ControlTypes.StoryControlValue })
 		end).toThrow(`Invalid Select control: "items[2]" must be`)
 	end)
 

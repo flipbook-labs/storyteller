@@ -19,7 +19,7 @@ type Iris = {
 	},
 }
 
-type Packages = {
+export type Packages = {
 	Iris: Iris,
 }
 
@@ -75,7 +75,7 @@ local function createIrisRenderer(packages: Packages): StoryRenderer<IrisStory>
 		end
 
 		local mapStory = if story.storybook then story.storybook.mapStory else nil
-		local storyFn: (props: StoryProps) -> () = if mapStory then mapStory(story.story) else story.story
+		local storyFn = (if mapStory then mapStory(story.story) else story.story) :: (props: StoryProps) -> ()
 
 		disconnect = Iris:Connect(function()
 			if typeof(storyFn) == "function" then

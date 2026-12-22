@@ -102,6 +102,7 @@ describe("Vide", function()
 
 		local prevElement = element
 		element = container:FindFirstChildWhichIsA("TextButton")
+		assert(element, "no element found")
 		expect(element).toBe(prevElement)
 
 		task.wait()

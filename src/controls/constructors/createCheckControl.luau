@@ -13,9 +13,9 @@ local function createCheckControl(items: { StoryControlValue }, options: CheckOp
 	}
 
 	if options then
-		for k, v in options do
-			control[k] = v
-		end
+		control.default = options.default
+		control.tostring = options.tostring
+		control.sort = options.sort
 	end
 
 	assertControl(ControlType.Check, control)

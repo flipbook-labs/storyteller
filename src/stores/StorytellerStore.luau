@@ -201,7 +201,7 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 				end
 
 				local unavailableStorybook: UnavailableStorybook = {
-					problem = result,
+					problem = tostring(result),
 					storybook = {
 						name = storybookModule.Name,
 						source = storybookModule,
@@ -316,9 +316,7 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 
 		disposeModulesSubscription = Charm.listen(modulesQuery.get, classifyModules)
 
-		disposeStoryModuleObserver = Charm.observe(getStoryModuleSet, function(_, storyModule)
-			assert(storyModule:IsA("ModuleScript"), "Luau")
-
+		disposeStoryModuleObserver = Charm.observe(getStoryModuleSet, function(_, storyModule: ModuleScript)
 			local changedConn = storyModule.Changed:Connect(debounce(function()
 				setStoryModules(function(prev)
 					return table.clone(prev)
@@ -330,9 +328,7 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 			end
 		end)
 
-		disposeStorybookModuleObserver = Charm.observe(getStorybookModuleSet, function(_, storybookModule)
-			assert(storybookModule:IsA("ModuleScript"), "Luau")
-
+		disposeStorybookModuleObserver = Charm.observe(getStorybookModuleSet, function(_, storybookModule: ModuleScript)
 			queueStorybookModule(storybookModule)
 
 			local changedConn = storybookModule.Changed:Connect(debounce(function()

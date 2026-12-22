@@ -26,7 +26,7 @@ test("Storyteller can be required in a ModuleLoader context", function()
 
 	local Storyteller: unknown
 	expect(function()
-		Storyteller = loader.require(script.Parent)
+		Storyteller = loader.require(script.Parent :: ModuleScript)
 	end).never.toThrow()
 
 	expect(Storyteller).toBeDefined()

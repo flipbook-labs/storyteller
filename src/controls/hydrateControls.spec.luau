@@ -16,11 +16,11 @@ local test = JestGlobals.test
 local function assertAllControlTypesAreIncluded(schema: StoryControlsSchema)
 	local missed = {}
 
-	for _, controlType in ControlType do
+	for _, controlType in ControlType :: { [string]: ControlTypes.ControlType } do
 		local found = false
 
 		for _, controlSchema in schema do
-			if typeof(controlSchema) == "table" and rawget(controlSchema, "type") == controlType then
+			if typeof(controlSchema) == "table" and controlSchema.type == controlType then
 				found = true
 			end
 		end

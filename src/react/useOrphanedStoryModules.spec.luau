@@ -23,10 +23,12 @@ type LoadedStorybook = types.LoadedStorybook
 local container: Folder
 local store: StorytellerStore.StorytellerStore
 
-local function Wrapper(props): React.ReactNode
-	return React.createElement(StorytellerContext.StorytellerProvider, {
-		store = store,
-	}, props.children)
+local function Wrapper(props: { children: React.ReactNode }, _context: unknown): React.ReactNode
+	return (
+		React.createElement(StorytellerContext.StorytellerProvider, {
+			store = store,
+		}, props.children) :: unknown
+	) :: React.ReactNode
 end
 
 beforeEach(function()

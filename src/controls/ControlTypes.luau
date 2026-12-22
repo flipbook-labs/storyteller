@@ -9,13 +9,13 @@ export type StoryControlValue = boolean | number | string | Color3 | DateTime | 
 type TostringFn = (value: StoryControlValue) -> string
 type SortFn = (a: StoryControlValue, b: StoryControlValue) -> boolean
 
-type BaseControl<T> = {
-	type: ControlType,
-	default: T?,
+type BaseControl<Type, Value> = {
+	type: Type,
+	default: Value?,
 }
 
-type BaseNumberControl = {
-	type: ControlType,
+type BaseNumberControl<Type> = {
+	type: Type,
 	default: number?,
 	step: number?,
 	range: NumberRange?,
@@ -33,36 +33,36 @@ type SelectManyOptions = {
 	sort: SortFn?,
 }
 
-export type BooleanControl = BaseControl<boolean>
-export type StringControl = BaseControl<string>
-export type NumberControl = BaseNumberControl
-export type SliderControl = BaseNumberControl
-export type ColorControl = BaseControl<Color3>
+export type BooleanControl = BaseControl<"Boolean", boolean>
+export type StringControl = BaseControl<"String", string>
+export type NumberControl = BaseNumberControl<"Number">
+export type SliderControl = BaseNumberControl<"Slider">
+export type ColorControl = BaseControl<"Color", Color3>
 export type ColourControl = ColorControl
-export type DateControl = BaseControl<DateTime>
-export type ObjectControl = BaseControl<Instance>
+export type DateControl = BaseControl<"Date", DateTime>
+export type ObjectControl = BaseControl<"Object", Instance>
 
 export type SelectOptions = SelectOneOptions
 export type SelectControl = {
-	type: ControlType,
+	type: "Select",
 	items: { StoryControlValue },
 } & SelectOneOptions
 
 export type RadioOptions = SelectOneOptions
 export type RadioControl = {
-	type: ControlType,
+	type: "Radio",
 	items: { StoryControlValue },
 } & SelectOneOptions
 
 export type MultiSelectOptions = SelectManyOptions
 export type MultiSelectControl = {
-	type: ControlType,
+	type: "MultiSelect",
 	items: { StoryControlValue },
 } & SelectManyOptions
 
 export type CheckOptions = SelectManyOptions
 export type CheckControl = {
-	type: ControlType,
+	type: "Check",
 	items: { StoryControlValue },
 } & SelectManyOptions
 

@@ -33,18 +33,25 @@ local function ButtonStory(props: {
 	controls: {
 		isDisabled: boolean?,
 	},
-})
-	return React.createElement("TextButton", {
-		Text = if props.controls.isDisabled then "Disabled" else "Enabled",
-	})
+}): React.ReactNode
+	return (
+		React.createElement("TextButton", {
+			Text = if props.controls.isDisabled then "Disabled" else "Enabled",
+		}) :: unknown
+	) :: React.ReactNode
 end
 
-local ButtonStoryClassComponent = React.Component:extend("ButtonStoryClassComponent")
+local ButtonStoryClassComponent = (
+	React.Component :: { extend: (self: unknown, name: string) -> { [string]: unknown } }
+):extend("ButtonStoryClassComponent")
 
-function ButtonStoryClassComponent:render()
-	return React.createElement("TextButton", {
-		Text = if self.props.controls.isDisabled then "Disabled" else "Enabled",
-	})
+function ButtonStoryClassComponent:render(): React.ReactNode
+	local selfProps = self.props :: { controls: { isDisabled: boolean? } }
+	return (
+		React.createElement("TextButton", {
+			Text = if selfProps.controls.isDisabled then "Disabled" else "Enabled",
+		}) :: unknown
+	) :: React.ReactNode
 end
 
 local container: Folder
@@ -262,11 +269,12 @@ describe("middleware", function()
 		local story = createReactStory(StoryThatNeedsContext)
 
 		story.storybook.mapStory = function(element)
-			local component = element :: React.FC<StoryProps>
+			local component = element :: React.FC<StoryProps?>
 			return function(props)
+				local child = (React.createElement(component, props) :: unknown) :: React.ReactNode
 				return React.createElement(ThemeContext.Provider, {
 					value = "Dark",
-				}, React.createElement(component, props))
+				}, child)
 			end
 		end
 
@@ -304,11 +312,12 @@ describe("middleware", function()
 		} :: StoryControlsSchema
 
 		story.storybook.mapStory = function(element)
-			local component = element :: React.FC<StoryProps>
+			local component = element :: React.FC<StoryProps?>
 			return function(props)
+				local child = (React.createElement(component, props) :: unknown) :: React.ReactNode
 				return React.createElement(ThemeContext.Provider, {
 					value = "Dark",
-				}, React.createElement(component, props))
+				}, child)
 			end
 		end
 

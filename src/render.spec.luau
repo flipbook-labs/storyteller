@@ -26,7 +26,7 @@ beforeEach(function()
 		story = Instance.new("TextLabel"),
 	})
 
-	jest.mock(script.Parent.createRendererForStory, function()
+	jest.mock((script.Parent :: Instance):FindFirstChild("createRendererForStory") :: ModuleScript, function()
 		return mockCreateRendererForStory
 	end)
 
@@ -220,7 +220,7 @@ test("extra props can be supplied for things like the color mode and theme", fun
 		mount = mockMount,
 	})
 
-	render(container, story, {
+	render<<TextLabel>>(container, story, {
 		colorMode = "Light",
 		themeName = "Kids",
 	})
@@ -348,7 +348,7 @@ test("story props override extra props", function()
 		storyOnly = true,
 	}
 
-	render(container, story, {
+	render<<TextLabel>>(container, story, {
 		conflicting = "from extra props",
 		extraOnly = true,
 	})

@@ -3,8 +3,10 @@
 -- recursive freeze at the boundary where they enter Charm state.
 local EXCLUDED_VALUE_METATABLE = {}
 
-local function excludeFromCharmFreeze(value: { [unknown]: unknown })
-	setmetatable(value, EXCLUDED_VALUE_METATABLE)
+local function excludeFromCharmFreeze<T>(value: T)
+	if typeof(value) == "table" then
+		setmetatable(value, EXCLUDED_VALUE_METATABLE)
+	end
 end
 
 return excludeFromCharmFreeze

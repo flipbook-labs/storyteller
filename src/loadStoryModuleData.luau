@@ -53,7 +53,7 @@ local function mergeOrNil(defaults: UnknownDict?, overrides: UnknownDict?): Unkn
 	if defaults == nil and overrides == nil then
 		return nil
 	end
-	return Sift.Dictionary.merge(defaults, overrides)
+	return Sift.Dictionary.merge(defaults, overrides) :: UnknownDict
 end
 
 --[[
@@ -90,7 +90,7 @@ local function inheritDefaults(
 	id: string,
 	name: string
 ): NormalizedStory
-	local source: UnknownDict = Sift.Dictionary.merge(defaults, entry, { stories = Sift.None })
+	local source = Sift.Dictionary.merge(defaults, entry, { stories = Sift.None }) :: UnknownDict
 	return {
 		id = id,
 		name = name,
@@ -187,7 +187,7 @@ local function normalizeStoryModule(requiredStory: unknown, storyModule: ModuleS
 			table.insert(keys, key)
 		end
 
-		table.sort(keys, function(a, b)
+		table.sort(keys, function(a: string, b: string)
 			local lowerA, lowerB = a:lower(), b:lower()
 			return if lowerA == lowerB then a < b else lowerA < lowerB
 		end)
@@ -286,7 +286,10 @@ local function loadStoryModuleData<T>(
 			controls = controls,
 			props = normalizedStory.props,
 		}
-		table.insert(loadedStories, Sift.Dictionary.merge(normalizedStory.legacyPassthroughFields, loadedStory))
+		table.insert(
+			loadedStories,
+			Sift.Dictionary.merge(normalizedStory.legacyPassthroughFields, loadedStory) :: LoadedStory<T>
+		)
 	end
 
 	return {

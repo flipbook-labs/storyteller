@@ -10,6 +10,10 @@ local function createNextOrder()
 	end
 end
 
+local function createTextLabel(props: { [string]: unknown }): React.ReactNode
+	return (React.createElement("TextLabel", props) :: unknown) :: React.ReactNode
+end
+
 return {
 	story = function()
 		local renderCount = React.useRef(0)
@@ -18,9 +22,9 @@ return {
 		local getNextOrder = createNextOrder()
 		local storybooks = useStorybooks()
 
-		local children: { [string]: React.Node } = {}
+		local children: { [string]: React.ReactNode } = {}
 
-		children.RenderCount = React.createElement("TextLabel", {
+		children.RenderCount = createTextLabel({
 			Text = `Renders: {renderCount.current}`,
 
 			Size = UDim2.fromScale(1, 0),
@@ -34,7 +38,7 @@ return {
 			LayoutOrder = getNextOrder(),
 		})
 
-		children.AvailableHeader = React.createElement("TextLabel", {
+		children.AvailableHeader = createTextLabel({
 			Text = "Storybooks",
 
 			Size = UDim2.fromScale(1, 0),
@@ -49,7 +53,7 @@ return {
 		})
 
 		for _, available in storybooks.available do
-			children[available.source:GetFullName()] = React.createElement("TextLabel", {
+			children[available.source:GetFullName()] = createTextLabel({
 				Text = available.source.Name,
 
 				Size = UDim2.fromScale(1, 0),
@@ -64,7 +68,7 @@ return {
 			})
 		end
 
-		children.UnavailableHeader = React.createElement("TextLabel", {
+		children.UnavailableHeader = createTextLabel({
 			Text = "Unavailable Storybooks",
 
 			Size = UDim2.fromScale(1, 0),
@@ -79,7 +83,7 @@ return {
 		})
 
 		for _, unavailable in storybooks.unavailable do
-			children[unavailable.storybook.source:GetFullName()] = React.createElement("TextLabel", {
+			children[unavailable.storybook.source:GetFullName()] = createTextLabel({
 				Text = unavailable.storybook.source.Name,
 
 				Size = UDim2.fromScale(1, 0),
