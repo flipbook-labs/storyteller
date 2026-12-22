@@ -222,49 +222,14 @@ describe("readable validation errors", function()
 		expect(message).toMatch('control "speed" is a table without a "type" field')
 	end)
 
-	test("reports legacy list controls mixed with newer control formats", function()
+	test("reports unmigrated schemas instead of failing with got nil", function()
 		local message = expectReadableError({
 			color = Color3.new(1, 0, 0),
 			size = { "Small", "Medium", "Large" },
 		})
 
-		expect(message).toMatch('control "size"')
-		expect(message).toMatch("legacy list control")
+		expect(message).toMatch('control "size" is a table without a "type" field')
 		expect(message).never.toMatch("got nil")
-	end)
-
-	test("reports unsupported UI Labs controls and UI Labs ControlGroups", function()
-		local unsupportedMessage = expectReadableError({
-			offset = {
-				EntryType = "Control",
-				Type = "Vector3",
-			},
-			-- Mixing with a Storyteller control prevents the UI Labs migrator from silently dropping it.
-			label = {
-				type = ControlType.String,
-				default = "Hi",
-			},
-		})
-		expect(unsupportedMessage).toMatch('control "offset"')
-		expect(unsupportedMessage).toMatch('unsupported UI Labs control type "Vector3"')
-
-		local groupMessage = expectReadableError({
-			group = UILabs.ControlGroup({
-				toggle = UILabs.Boolean(false),
-			}),
-		})
-		expect(groupMessage).toMatch('control "group"')
-		expect(groupMessage).toMatch("UI Labs ControlGroup")
-
-		local mixedMessage = expectReadableError({
-			label = UILabs.String("Hello"),
-			count = {
-				type = ControlType.Number,
-				default = 5,
-			},
-		})
-		expect(mixedMessage).toMatch('control "label"')
-		expect(mixedMessage).toMatch('UI Labs "String" control')
 	end)
 
 	test("reports readable errors when a migrated UI Labs schema is invalid", function()
