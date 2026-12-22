@@ -1,8 +1,10 @@
 local checkArray = require("@root/validation/checkArray")
+local formatTypeList = require("@root/controls/validation/formatTypeList")
 local isStoryControlValue = require("@root/controls/validation/isStoryControlValue")
+local storyControlValueTypes = require("@root/controls/validation/storyControlValueTypes")
 local validateStoryControlValue = require("@root/controls/validation/validateStoryControlValue")
 
-local STORY_CONTROL_VALUE_LABEL = "boolean, number, string, Color3, DateTime, EnumItem, or Instance"
+local EXPECTED_TYPES = formatTypeList(storyControlValueTypes, "an array of those")
 
 local function validateInputStoryControlValue(value: unknown, path: string?): string?
 	if isStoryControlValue(value) then
@@ -14,9 +16,9 @@ local function validateInputStoryControlValue(value: unknown, path: string?): st
 	end
 
 	if path then
-		return `"{path}" must be {STORY_CONTROL_VALUE_LABEL}, or an array of those, got {typeof(value)}`
+		return `"{path}" must be {EXPECTED_TYPES}, got {typeof(value)}`
 	end
-	return `expected {STORY_CONTROL_VALUE_LABEL}, or an array of those, got {typeof(value)}`
+	return `expected {EXPECTED_TYPES}, got {typeof(value)}`
 end
 
 return validateInputStoryControlValue

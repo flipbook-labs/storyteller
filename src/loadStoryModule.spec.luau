@@ -851,9 +851,9 @@ describe("readable validation errors", function()
 		expect(ok).toBe(false)
 
 		local message = tostring(err)
-		expect(message).never.toMatch("<cyclic>")
-		expect(message).never.toMatch("input did not match")
-		expect(message).never.toMatch("%^%^%^")
+		expect(message).never.toContain("<cyclic>")
+		expect(message).never.toContain("input did not match")
+		expect(message).never.toContain("^^^")
 		return message
 	end
 
@@ -865,8 +865,8 @@ describe("readable validation errors", function()
 			}
 		]])
 
-		expect(message).toMatch("Story is malformed")
-		expect(message).toMatch('"name" must be string, got boolean')
+		expect(message).toContain("Story is malformed")
+		expect(message).toContain(`"name" must be string, got boolean`)
 	end)
 
 	test("reports a concise mismatch when a story module returns a non-table value", function()
@@ -874,8 +874,8 @@ describe("readable validation errors", function()
 			return "not a story"
 		]])
 
-		expect(message).toMatch("Story is malformed")
-		expect(message).toMatch("expected a story table or function, got string")
+		expect(message).toContain("Story is malformed")
+		expect(message).toContain("expected a story table or function, got string")
 	end)
 
 	test("reports when a story module is missing both story and stories", function()
@@ -885,8 +885,8 @@ describe("readable validation errors", function()
 			}
 		]])
 
-		expect(message).toMatch("Story is malformed")
-		expect(message).toMatch('missing required field "story"')
+		expect(message).toContain("Story is malformed")
+		expect(message).toContain(`missing required field "story"`)
 	end)
 
 	test("reports a concise field mismatch on a story group", function()
@@ -899,8 +899,8 @@ describe("readable validation errors", function()
 			}
 		]])
 
-		expect(message).toMatch("Story is malformed")
-		expect(message).toMatch('"name" must be string, got number')
+		expect(message).toContain("Story is malformed")
+		expect(message).toContain(`"name" must be string, got number`)
 	end)
 
 	test("reports a concise field mismatch on a story entry inside stories", function()
@@ -911,8 +911,8 @@ describe("readable validation errors", function()
 				},
 			}
 		]])
-		expect(missingMessage).toMatch('Story "Missing" is malformed')
-		expect(missingMessage).toMatch('missing required field "story"')
+		expect(missingMessage).toContain(`Story "Missing" is malformed`)
+		expect(missingMessage).toContain(`missing required field "story"`)
 
 		local badPropsMessage = loadExpectingError([[
 			return {
@@ -925,8 +925,8 @@ describe("readable validation errors", function()
 				},
 			}
 		]])
-		expect(badPropsMessage).toMatch('Story "BadProps" is malformed')
-		expect(badPropsMessage).toMatch('"props" must be a dictionary with string keys, got string')
+		expect(badPropsMessage).toContain(`Story "BadProps" is malformed`)
+		expect(badPropsMessage).toContain(`"props" must be a dictionary with string keys, got string`)
 	end)
 
 	test("surfaces readable controls schema errors when loading a story", function()
@@ -942,7 +942,7 @@ describe("readable validation errors", function()
 			}
 		]])
 
-		expect(message).toMatch('control "speed" %(Number%)')
-		expect(message).toMatch('"default" must be number, got string')
+		expect(message).toContain(`control "speed" (Number)`)
+		expect(message).toContain(`"default" must be number, got string`)
 	end)
 end)

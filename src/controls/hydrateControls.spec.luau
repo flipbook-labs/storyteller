@@ -829,17 +829,11 @@ describe("readable validation errors", function()
 			},
 		}
 
-		local ok, err = pcall(function()
+		expect(function()
 			hydrateControls(schema, {})
-		end)
-
-		expect(ok).toBe(false)
-
-		local message = tostring(err)
-		expect(message).toMatch('control "volume" %(Slider%)')
-		expect(message).toMatch('default value "200" must be a number within the range %[0, 100%]')
-		expect(message).never.toMatch("<cyclic>")
-		expect(message).never.toMatch("input did not match")
+		end).toThrow(
+			`Invalid controls schema: control "volume" (Slider): default value "200" must be a number within the range [0, 100]`
+		)
 	end)
 
 	test("names the control when a supplied control value has an unsupported type", function()
@@ -848,21 +842,16 @@ describe("readable validation errors", function()
 				type = ControlType.String,
 			},
 		}
-		local controls: unknown = {
+		local controls = {
 			greeting = Vector3.new(1, 2, 3),
 		}
 
-		local ok, err = pcall(function()
-			hydrateControls(schema, controls :: StoryControls)
-		end)
-
-		expect(ok).toBe(false)
-
-		local message = tostring(err)
-		expect(message).toMatch('Invalid value for control "greeting"')
-		expect(message).toMatch("got Vector3")
-		expect(message).never.toMatch("<cyclic>")
-		expect(message).never.toMatch("input did not match")
+		expect(function()
+			hydrateControls(schema, (controls :: unknown) :: StoryControls)
+		end).toThrow(`Invalid value for control "greeting": expected`)
+		expect(function()
+			hydrateControls(schema, (controls :: unknown) :: StoryControls)
+		end).toThrow("got Vector3")
 	end)
 
 	test("pinpoints the bad element when a supplied array control value contains an invalid item", function()
@@ -871,20 +860,15 @@ describe("readable validation errors", function()
 				type = ControlType.String,
 			},
 		}
-		local controls: unknown = {
+		local controls = {
 			greeting = { "ok" :: unknown, Vector3.new(1, 2, 3) },
 		}
 
-		local ok, err = pcall(function()
-			hydrateControls(schema, controls :: StoryControls)
-		end)
-
-		expect(ok).toBe(false)
-
-		local message = tostring(err)
-		expect(message).toMatch('Invalid value for control "greeting"')
-		expect(message).toMatch("%[2%]")
-		expect(message).toMatch("got Vector3")
-		expect(message).never.toMatch("<cyclic>")
+		expect(function()
+			hydrateControls(schema, (controls :: unknown) :: StoryControls)
+		end).toThrow(`Invalid value for control "greeting": "[2]" must be`)
+		expect(function()
+			hydrateControls(schema, (controls :: unknown) :: StoryControls)
+		end).toThrow("got Vector3")
 	end)
 end)

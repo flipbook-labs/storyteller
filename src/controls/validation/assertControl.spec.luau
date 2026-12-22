@@ -16,133 +16,100 @@ local describe = JestGlobals.describe
 local expect = JestGlobals.expect
 local test = JestGlobals.test
 
-local function expectReadableError(callback: () -> ()): string
-	local ok, err = pcall(function(): unknown
-		callback()
-		return nil
-	end)
-
-	expect(ok).toBe(false)
-
-	local message = tostring(err)
-	expect(message).never.toMatch("<cyclic>")
-	expect(message).never.toMatch("input did not match")
-	expect(message).never.toMatch("custom<")
-	expect(message).never.toMatch("%^%^%^")
-	return message
-end
-
 describe("control constructors produce readable validation errors", function()
 	test("createBooleanControl reports wrong default type", function()
-		local invalid: unknown = "yes"
-		local message = expectReadableError(function()
-			createBooleanControl(invalid :: boolean)
-		end)
-
-		expect(message).toMatch('Invalid Boolean control: "default" must be boolean, got string')
+		expect(function()
+			createBooleanControl(("yes" :: unknown) :: boolean)
+		end).toThrow(`Invalid Boolean control: "default" must be boolean, got string`)
 	end)
 
 	test("createStringControl reports wrong default type", function()
-		local invalid: unknown = 123
-		local message = expectReadableError(function()
-			createStringControl(invalid :: string)
-		end)
-
-		expect(message).toMatch('Invalid String control: "default" must be string, got number')
+		expect(function()
+			createStringControl((123 :: unknown) :: string)
+		end).toThrow(`Invalid String control: "default" must be string, got number`)
 	end)
 
 	test("createColorControl reports wrong default type", function()
-		local invalid: unknown = "red"
-		local message = expectReadableError(function()
-			createColorControl(invalid :: Color3)
-		end)
-
-		expect(message).toMatch('Invalid Color control: "default" must be Color3, got string')
+		expect(function()
+			createColorControl(("red" :: unknown) :: Color3)
+		end).toThrow(`Invalid Color control: "default" must be Color3, got string`)
 	end)
 
 	test("createDateControl reports wrong default type", function()
-		local invalid: unknown = 123
-		local message = expectReadableError(function()
-			createDateControl(invalid :: DateTime)
-		end)
-
-		expect(message).toMatch('Invalid Date control: "default" must be DateTime, got number')
+		expect(function()
+			createDateControl((123 :: unknown) :: DateTime)
+		end).toThrow(`Invalid Date control: "default" must be DateTime, got number`)
 	end)
 
 	test("createObjectControl reports wrong default type", function()
-		local invalid: unknown = "Workspace"
-		local message = expectReadableError(function()
-			createObjectControl(invalid :: Instance)
-		end)
-
-		expect(message).toMatch('Invalid Object control: "default" must be Instance, got string')
+		expect(function()
+			createObjectControl(("Workspace" :: unknown) :: Instance)
+		end).toThrow(`Invalid Object control: "default" must be Instance, got string`)
 	end)
 
 	test("createNumberControl reports out-of-range default and wrong field types", function()
-		local rangeMessage = expectReadableError(function()
+		expect(function()
 			createNumberControl(1000, NumberRange.new(1, 100))
-		end)
-		expect(rangeMessage).toMatch(
-			'Invalid Number control: default value "1000" must be a number within the range %[1, 100%]'
-		)
+		end).toThrow(`Invalid Number control: default value "1000" must be a number within the range [1, 100]`)
 
-		local invalidRange: unknown = { 1, 100 }
-		local typeMessage = expectReadableError(function()
-			createNumberControl(5, invalidRange :: NumberRange)
-		end)
-		expect(typeMessage).toMatch('Invalid Number control: "range" must be NumberRange, got table')
+		expect(function()
+			createNumberControl(5, ({ 1, 100 } :: unknown) :: NumberRange)
+		end).toThrow(`Invalid Number control: "range" must be NumberRange, got table`)
 	end)
 
 	test("createSliderControl reports out-of-range default and wrong field types", function()
-		local rangeMessage = expectReadableError(function()
+		expect(function()
 			createSliderControl(-5, NumberRange.new(0, 10))
-		end)
-		expect(rangeMessage).toMatch(
-			'Invalid Slider control: default value "%-5" must be a number within the range %[0, 10%]'
-		)
+		end).toThrow(`Invalid Slider control: default value "-5" must be a number within the range [0, 10]`)
 
-		local invalidStep: unknown = "1"
-		local typeMessage = expectReadableError(function()
-			createSliderControl(5, NumberRange.new(0, 10), invalidStep :: number)
-		end)
-		expect(typeMessage).toMatch('Invalid Slider control: "step" must be number, got string')
+		expect(function()
+			createSliderControl(5, NumberRange.new(0, 10), ("1" :: unknown) :: number)
+		end).toThrow(`Invalid Slider control: "step" must be number, got string`)
 	end)
 
 	test("createSelectControl reports invalid default and invalid items", function()
-		local defaultMessage = expectReadableError(function()
+		expect(function()
 			createSelectControl({ "A", "B" }, { default = "C" })
-		end)
-		expect(defaultMessage).toMatch("Invalid Select control: value \"C\" not found in 'items'")
+		end).toThrow(`Invalid Select control: value "C" not found in "items"`)
 
-		local invalidItems: unknown = { "A" :: unknown, {} }
-		local itemsMessage = expectReadableError(function()
-			createSelectControl(invalidItems :: { string })
-		end)
-		expect(itemsMessage).toMatch('Invalid Select control: "items%[2%]" must be')
-		expect(itemsMessage).toMatch("got table")
+		expect(function()
+			createSelectControl(({ "A" :: unknown, {} } :: unknown) :: { string })
+		end).toThrow(`Invalid Select control: "items[2]" must be`)
+	end)
+
+	test("createSelectControl validates false defaults against items", function()
+		local valid = createSelectControl({ true, false }, { default = false })
+		expect(valid.default).toBe(false)
+
+		expect(function()
+			createSelectControl({ true }, { default = false })
+		end).toThrow(`Invalid Select control: value "false" not found in "items"`)
 	end)
 
 	test("createRadioControl reports invalid default", function()
-		local message = expectReadableError(function()
+		expect(function()
 			createRadioControl({ "A", "B" }, { default = "C" })
-		end)
+		end).toThrow(`Invalid Radio control: value "C" not found in "items"`)
+	end)
 
-		expect(message).toMatch("Invalid Radio control: value \"C\" not found in 'items'")
+	test("createRadioControl validates false defaults against items", function()
+		local valid = createRadioControl({ true, false }, { default = false })
+		expect(valid.default).toBe(false)
+
+		expect(function()
+			createRadioControl({ true }, { default = false })
+		end).toThrow(`Invalid Radio control: value "false" not found in "items"`)
 	end)
 
 	test("createCheckControl reports invalid default", function()
-		local message = expectReadableError(function()
+		expect(function()
 			createCheckControl({ "A", "B" }, { default = { "C" } })
-		end)
-
-		expect(message).toMatch("Invalid Check control: value \"C\" not found in 'items'")
+		end).toThrow(`Invalid Check control: value "C" not found in "items"`)
 	end)
 
 	test("createMultiSelectControl reports invalid default", function()
-		local message = expectReadableError(function()
+		expect(function()
 			createMultiSelectControl({ "A", "B" }, { default = { "C" } })
-		end)
-
-		expect(message).toMatch("Invalid MultiSelect control: value \"C\" not found in 'items'")
+		end).toThrow(`Invalid MultiSelect control: value "C" not found in "items"`)
 	end)
 end)

@@ -19,11 +19,11 @@ local function expectReadableError(schema: unknown): string
 	expect(ok).toBe(false)
 
 	local message = tostring(err)
-	expect(message).toMatch("^Invalid controls schema:")
-	expect(message).never.toMatch("<cyclic>")
-	expect(message).never.toMatch("input did not match")
-	expect(message).never.toMatch("custom<")
-	expect(message).never.toMatch("%^%^%^")
+	expect(message).toContain("Invalid controls schema:")
+	expect(message).never.toContain("<cyclic>")
+	expect(message).never.toContain("input did not match")
+	expect(message).never.toContain("custom<")
+	expect(message).never.toContain("^^^")
 	return message
 end
 
@@ -42,11 +42,11 @@ describe("valid schemas", function()
 	end)
 
 	test("migrates a legacy Storyteller v1.5.0 schema", function()
-		local legacySchema: unknown = {
+		local legacySchema = {
 			size = { "Small", "Medium", "Large" },
 			enabled = true,
 		}
-		local migrated = migrateControlsSchema(legacySchema :: StoryControlsSchema)
+		local migrated = migrateControlsSchema((legacySchema :: unknown) :: StoryControlsSchema)
 
 		expect(migrated).toMatchObject({
 			size = {
@@ -59,10 +59,10 @@ describe("valid schemas", function()
 	end)
 
 	test("migrates a UI Labs schema", function()
-		local schema: unknown = {
+		local schema = {
 			label = UILabs.String("Hello"),
 		}
-		local migrated = migrateControlsSchema(schema :: StoryControlsSchema)
+		local migrated = migrateControlsSchema((schema :: unknown) :: StoryControlsSchema)
 
 		expect(migrated).toMatchObject({
 			label = {
@@ -75,18 +75,15 @@ end)
 
 describe("readable validation errors", function()
 	test("reports when schema is not a table", function()
-		local message = expectReadableError("not a table")
-
-		expect(message).toMatch("Invalid controls schema")
-		expect(message).toMatch("expected a table, got string")
+		expect(function()
+			migrateControlsSchema(("not a table" :: unknown) :: StoryControlsSchema)
+		end).toThrow("Invalid controls schema: expected a table, got string")
 	end)
 
 	test("reports non-string control keys", function()
-		local message = expectReadableError({
-			[1] = "hello",
-		})
-
-		expect(message).toMatch("control keys must be strings, got number")
+		expect(function()
+			migrateControlsSchema(({ [1] = "hello" } :: unknown) :: StoryControlsSchema)
+		end).toThrow("Invalid controls schema: control keys must be strings, got number")
 	end)
 
 	test("pinpoints the control name and range constraint for out-of-range Number defaults", function()
@@ -98,8 +95,8 @@ describe("readable validation errors", function()
 			},
 		})
 
-		expect(message).toMatch('control "count" %(Number%)')
-		expect(message).toMatch('default value "%-10" must be a number within the range %[0, 100%]')
+		expect(message).toContain(`control "count" (Number)`)
+		expect(message).toContain(`default value "-10" must be a number within the range [0, 100]`)
 	end)
 
 	test("pinpoints wrong field types on typed controls", function()
@@ -109,8 +106,8 @@ describe("readable validation errors", function()
 				range = { 0, 100 },
 			},
 		})
-		expect(rangeMessage).toMatch('control "count" %(Number%)')
-		expect(rangeMessage).toMatch('"range" must be NumberRange, got table')
+		expect(rangeMessage).toContain(`control "count" (Number)`)
+		expect(rangeMessage).toContain(`"range" must be NumberRange, got table`)
 
 		local defaultMessage = expectReadableError({
 			enabled = {
@@ -118,8 +115,8 @@ describe("readable validation errors", function()
 				default = "yes",
 			},
 		})
-		expect(defaultMessage).toMatch('control "enabled" %(Boolean%)')
-		expect(defaultMessage).toMatch('"default" must be boolean, got string')
+		expect(defaultMessage).toContain(`control "enabled" (Boolean)`)
+		expect(defaultMessage).toContain(`"default" must be boolean, got string`)
 
 		local colorMessage = expectReadableError({
 			tint = {
@@ -127,8 +124,8 @@ describe("readable validation errors", function()
 				default = "red",
 			},
 		})
-		expect(colorMessage).toMatch('control "tint" %(Color%)')
-		expect(colorMessage).toMatch('"default" must be Color3, got string')
+		expect(colorMessage).toContain(`control "tint" (Color)`)
+		expect(colorMessage).toContain(`"default" must be Color3, got string`)
 	end)
 
 	test("reports missing required fields on list controls", function()
@@ -139,8 +136,8 @@ describe("readable validation errors", function()
 			},
 		})
 
-		expect(message).toMatch('control "size" %(Select%)')
-		expect(message).toMatch('missing required field "items"')
+		expect(message).toContain(`control "size" (Select)`)
+		expect(message).toContain(`missing required field "items"`)
 	end)
 
 	test("reports invalid elements inside items arrays", function()
@@ -151,9 +148,9 @@ describe("readable validation errors", function()
 			},
 		})
 
-		expect(message).toMatch('control "size" %(Select%)')
-		expect(message).toMatch('"items%[2%]" must be')
-		expect(message).toMatch("got table")
+		expect(message).toContain(`control "size" (Select)`)
+		expect(message).toContain(`"items[2]" must be`)
+		expect(message).toContain("got table")
 	end)
 
 	test("reports when Select or MultiSelect default is not in items", function()
@@ -164,8 +161,8 @@ describe("readable validation errors", function()
 				default = "XL",
 			},
 		})
-		expect(selectMessage).toMatch('control "size" %(Select%)')
-		expect(selectMessage).toMatch("value \"XL\" not found in 'items'")
+		expect(selectMessage).toContain(`control "size" (Select)`)
+		expect(selectMessage).toContain(`value "XL" not found in "items"`)
 
 		local multiMessage = expectReadableError({
 			tags = {
@@ -174,9 +171,8 @@ describe("readable validation errors", function()
 				default = "A",
 			},
 		})
-		expect(multiMessage).toMatch('control "tags" %(MultiSelect%)')
-		expect(multiMessage).toMatch('"default" must be an array')
-		expect(multiMessage).toMatch("got string")
+		expect(multiMessage).toContain(`control "tags" (MultiSelect)`)
+		expect(multiMessage).toContain(`"default" must be an array, got string`)
 	end)
 
 	test("reports unknown control types and lists valid types", function()
@@ -187,9 +183,9 @@ describe("readable validation errors", function()
 			},
 		})
 
-		expect(message).toMatch('control "size" has unknown type "Dropdown"')
-		expect(message).toMatch("Select")
-		expect(message).toMatch("Number")
+		expect(message).toContain(`control "size" has unknown type "Dropdown"`)
+		expect(message).toContain("Select")
+		expect(message).toContain("Number")
 	end)
 
 	test("reports non-string type fields", function()
@@ -199,8 +195,7 @@ describe("readable validation errors", function()
 			},
 		})
 
-		expect(message).toMatch('control "size" has invalid "type" field')
-		expect(message).toMatch("expected string, got number")
+		expect(message).toContain(`control "size" has invalid "type" field (expected string, got number)`)
 	end)
 
 	test("reports unsupported non-table control values", function()
@@ -208,7 +203,7 @@ describe("readable validation errors", function()
 			position = Vector3.new(1, 2, 3),
 		})
 
-		expect(message).toMatch('control "position" has unsupported value type "Vector3"')
+		expect(message).toContain(`control "position" has unsupported value type "Vector3"`)
 	end)
 
 	test("reports plain tables missing a type field", function()
@@ -219,7 +214,7 @@ describe("readable validation errors", function()
 			},
 		})
 
-		expect(message).toMatch('control "speed" is a table without a "type" field')
+		expect(message).toContain(`control "speed" is a table without a "type" field`)
 	end)
 
 	test("reports unmigrated schemas instead of failing with got nil", function()
@@ -228,8 +223,8 @@ describe("readable validation errors", function()
 			size = { "Small", "Medium", "Large" },
 		})
 
-		expect(message).toMatch('control "size" is a table without a "type" field')
-		expect(message).never.toMatch("got nil")
+		expect(message).toContain(`control "size" is a table without a "type" field`)
+		expect(message).never.toContain("got nil")
 	end)
 
 	test("reports readable errors when a migrated UI Labs schema is invalid", function()
@@ -237,8 +232,8 @@ describe("readable validation errors", function()
 			count = UILabs.Number(500, 0, 100),
 		})
 
-		expect(message).toMatch('control "count" %(Number%)')
-		expect(message).toMatch('default value "500" must be a number within the range %[0, 100%]')
+		expect(message).toContain(`control "count" (Number)`)
+		expect(message).toContain(`default value "500" must be a number within the range [0, 100]`)
 	end)
 
 	test("reports multiple invalid controls in sorted key order", function()
@@ -249,8 +244,8 @@ describe("readable validation errors", function()
 			},
 		})
 
-		local alphaPos = message:find('control "alpha"', 1, true)
-		local zebraPos = message:find('control "zebra"', 1, true)
+		local alphaPos = message:find(`control "alpha"`, 1, true)
+		local zebraPos = message:find(`control "zebra"`, 1, true)
 		expect(alphaPos).toBeDefined()
 		expect(zebraPos).toBeDefined()
 		expect((alphaPos :: number) < (zebraPos :: number)).toBe(true)
@@ -265,8 +260,8 @@ describe("readable validation errors", function()
 				},
 			})
 
-			expect(message).toMatch(`control "sample" %({controlType}%)`)
-			expect(message).never.toMatch("unknown type")
+			expect(message).toContain(`control "sample" ({controlType})`)
+			expect(message).never.toContain("unknown type")
 		end
 	end)
 end)

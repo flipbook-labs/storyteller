@@ -2,9 +2,8 @@ local ControlType = require("@root/controls/enums/ControlType")
 
 export type ControlType = ControlType.ControlType
 
--- Runtime validation for this type lives in src/controls/validation/isStoryControlValue.luau.
--- Update that module and the type lists in validateStoryControlValue.luau, validateInputStoryControlValue.luau,
--- and validateControlsSchema.luau when changing this type.
+-- Runtime validation for this type lives in src/controls/validation/storyControlValueTypes.luau.
+-- Update it when changing this type.
 export type StoryControlValue = boolean | number | string | Color3 | DateTime | EnumItem | Instance
 
 type TostringFn = (value: StoryControlValue) -> string

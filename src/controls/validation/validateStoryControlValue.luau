@@ -1,6 +1,8 @@
+local formatTypeList = require("@root/controls/validation/formatTypeList")
 local isStoryControlValue = require("@root/controls/validation/isStoryControlValue")
+local storyControlValueTypes = require("@root/controls/validation/storyControlValueTypes")
 
-local STORY_CONTROL_VALUE_LABEL = "boolean, number, string, Color3, DateTime, EnumItem, or Instance"
+local EXPECTED_TYPES = formatTypeList(storyControlValueTypes)
 
 local function validateStoryControlValue(value: unknown, path: string?): string?
 	if isStoryControlValue(value) then
@@ -8,9 +10,9 @@ local function validateStoryControlValue(value: unknown, path: string?): string?
 	end
 
 	if path then
-		return `"{path}" must be {STORY_CONTROL_VALUE_LABEL}, got {typeof(value)}`
+		return `"{path}" must be {EXPECTED_TYPES}, got {typeof(value)}`
 	end
-	return `expected {STORY_CONTROL_VALUE_LABEL}, got {typeof(value)}`
+	return `expected {EXPECTED_TYPES}, got {typeof(value)}`
 end
 
 return validateStoryControlValue

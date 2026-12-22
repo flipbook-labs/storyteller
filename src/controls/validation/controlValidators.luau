@@ -52,7 +52,7 @@ local function validateSelectOneControl(tbl: { [unknown]: unknown }): string?
 
 		local items = tbl.items :: { unknown }
 		if not table.find(items, tbl.default) then
-			return `value "{tbl.default}" not found in 'items'`
+			return `value "{tbl.default}" not found in "items"`
 		end
 	end
 
@@ -74,7 +74,7 @@ local function validateSelectManyControl(tbl: { [unknown]: unknown }): string?
 		local items = tbl.items :: { unknown }
 		for _, defaultOption in tbl.default :: { unknown } do
 			if not table.find(items, defaultOption) then
-				return `value "{defaultOption}" not found in 'items'`
+				return `value "{defaultOption}" not found in "items"`
 			end
 		end
 	end

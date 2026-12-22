@@ -1,5 +1,9 @@
+local formatTypeList = require("@root/controls/validation/formatTypeList")
 local isStoryControlValue = require("@root/controls/validation/isStoryControlValue")
+local storyControlValueTypes = require("@root/controls/validation/storyControlValueTypes")
 local validateControlTable = require("@root/controls/validation/validateControlTable")
+
+local EXPECTED_ENTRY_TYPES = formatTypeList(storyControlValueTypes, "a control table")
 
 local function validateControlEntry(entry: unknown, controlName: string): string?
 	local label = `control "{controlName}"`
@@ -8,7 +12,7 @@ local function validateControlEntry(entry: unknown, controlName: string): string
 		if isStoryControlValue(entry) then
 			return nil
 		end
-		return `{label} has unsupported value type "{typeof(entry)}" (expected boolean, number, string, Color3, DateTime, EnumItem, Instance, or a control table)`
+		return `{label} has unsupported value type "{typeof(entry)}" (expected {EXPECTED_ENTRY_TYPES})`
 	end
 
 	return validateControlTable(entry :: { [unknown]: unknown }, label)
