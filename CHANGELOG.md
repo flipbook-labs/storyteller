@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.18.1
+
+Fixes 1
+
+### Fixes
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-packages-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-packages-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-packages-light.png" alt="Packages" height="18" align="texttop" /></picture> Export DefaultStoryControls and DefaultListControlItem so wally-package-types preserves generic defaults. ([#266](https://github.com/flipbook-labs/storyteller/pull/266))
+
 ## v1.18.0
 
 Features 1 · Changes 1 · Internal 1
