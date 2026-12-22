@@ -92,7 +92,7 @@ test("exports generic list controls and authoring types that preserve options", 
 			count = 1,
 		},
 		props = extraProps,
-		story = function(target: GuiObject, props: Storyteller.StoryProps<ButtonControls>)
+		story = function(target: Instance, props: Storyteller.StoryProps<ButtonControls>)
 			local theme: Storyteller.StudioTheme = props.colorMode or props.themeName or "Light"
 			renderedSummary =
 				`{target.Name}:{props.container.Name}:{props.controls.label:upper()}:{props.controls.count + 1}:{theme}`
@@ -100,11 +100,18 @@ test("exports generic list controls and authoring types that preserve options", 
 		end,
 	}
 
-	local target = Instance.new("Frame")
+	local noCleanupStory: Storyteller.Story = {
+		story = function(target: Instance, _props: Storyteller.StoryProps)
+			target.Name = "Mounted"
+		end,
+	}
+
+	local target = Instance.new("Folder")
 	target.Name = "Target"
 	local container = Instance.new("Frame")
 	container.Name = "Container"
-	local storyFn = singleStory.story :: (target: GuiObject, props: Storyteller.StoryProps<ButtonControls>) -> () -> ()
+	local storyFn =
+		singleStory.story :: (target: Instance, props: Storyteller.StoryProps<ButtonControls>) -> (() -> ())?
 	local cleanup = storyFn(target, {
 		container = container,
 		controls = {
@@ -113,7 +120,9 @@ test("exports generic list controls and authoring types that preserve options", 
 		},
 		colorMode = "Dark",
 	})
-	cleanup()
+	if cleanup then
+		cleanup()
+	end
 	target:Destroy()
 	container:Destroy()
 
@@ -129,11 +138,12 @@ test("exports generic list controls and authoring types that preserve options", 
 	local storyGroup: Storyteller.StoryGroup = {
 		stories = {
 			defaultStory,
+			noCleanupStory,
 		},
 	}
 	local storyModule: Storyteller.StoryModule = storyGroup
 
 	expect(renderedSummary).toBe("Target:Container:HELLO:2:Dark")
 	expect(singleStory.props).toBe(extraProps)
-	expect((storyModule :: Storyteller.StoryGroup).stories).toEqual({ defaultStory })
+	expect((storyModule :: Storyteller.StoryGroup).stories).toEqual({ defaultStory, noCleanupStory })
 end)

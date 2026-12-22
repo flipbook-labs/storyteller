@@ -111,7 +111,10 @@ export type UnavailableStorybook = {
 }
 
 export type Story<T = unknown, Controls = DefaultStoryControls> = {
-	story: T | ((props: StoryProps<Controls>) -> T) | ((target: GuiObject, props: StoryProps<Controls>) -> () -> ()),
+	story: T
+		| ((props: StoryProps<Controls>) -> T)
+		| ((target: Instance, props: StoryProps<Controls>) -> (() -> ())?)
+		| ((target: Instance, props: StoryProps<Controls>) -> ()),
 
 	id: string?,
 	controls: DefaultStoryControls?,
