@@ -597,4 +597,25 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 
 		assert.eq(#report.changes, 0)
 	end)
+
+	suite:case("doesn't let a new outer parameter rename a function's own generics", function()
+		local base = makeSurface("v1.17.0", {}, {
+			Box = {
+				generics = { "T" },
+				body = "{ make: <U>() -> U }",
+			},
+		})
+		local head = makeSurface("HEAD", {}, {
+			Box = {
+				generics = { "T", "V" },
+				body = "{ make: <U>() -> U }",
+			},
+		})
+		head.types.Box.generics[2].default = parseTypeText("string")
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(#report.changes, 1)
+		assert.eq(report.recommendedBump, BumpKind.Minor)
+	end)
 end)

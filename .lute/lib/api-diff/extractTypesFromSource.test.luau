@@ -3,6 +3,7 @@ local parser = require("@std/syntax/parser")
 local syntaxTypes = require("@std/syntax/types")
 local test = require("@std/test")
 
+local diffApiSurfaces = require("./diffApiSurfaces")
 local enums = require("./enums")
 local extractTypesFromSource = require("./extractTypesFromSource")
 local parseTypeNode = require("./parseTypeNode")
@@ -257,5 +258,30 @@ return {}
 			extracted.Storybook.signature,
 			"{ controls: { [string]: boolean }, first: Story<string>, packages: { React: unknown }?, tree: { children: { Tree } }, wrapped: { inner: number } }"
 		)
+	end)
+
+	suite:case("keeps a type argument from being captured by a function's own generic", function()
+		local function extractBox(innerFunctionGeneric: string): types.ApiSurface
+			local files: { [string]: string } = {
+				["src/init.luau"] = `type Inner<X> = \{ make: <{innerFunctionGeneric}>() -> X }\n\nexport type Box<T> = \{ wrapped: Inner<T> }\n\nreturn \{}\n`,
+			}
+			local extracted = extractTypesFromSource("src/init.luau", {
+				readFile = function(filePath: string): string?
+					return files[filePath]
+				end,
+				resolveModule = resolveFixtureModule,
+			})
+			return {
+				schemaVersion = 1,
+				entryModule = "src/init.luau",
+				values = {},
+				types = extracted,
+				warnings = {},
+			}
+		end
+
+		local report = diffApiSurfaces(extractBox("T"), extractBox("U"))
+
+		assert.eq(#report.changes, 0)
 	end)
 end)
