@@ -68,6 +68,8 @@ export type StoryPackages = {
 type MapStoryFn = (story: unknown) -> (props: StoryProps) -> unknown
 type MapDefinitionFn = (story: unknown) -> unknown
 
+-- Runtime validation for `storyRoots`, `name`, and `packages` lives in src/validation/validateStorybook.luau.
+-- Update it when changing those fields.
 export type Storybook = {
 	storyRoots: { Instance },
 
@@ -108,6 +110,8 @@ export type UnknownDict = {
 	[string]: unknown,
 }
 
+-- Runtime validation for this shape lives in src/validation/validateStoryDefinitionSource.luau.
+-- Update it when changing fields here.
 export type StoryDefinitionSource = {
 	story: unknown,
 	id: string?,
@@ -130,6 +134,8 @@ export type StoryGroup<T> = {
 	props: ExtraStoryProps?,
 }
 
+-- Runtime validation for this shape lives in src/validation/validateStoryModuleSource.luau.
+-- Update it when changing fields here.
 export type StoryGroupSource = {
 	stories: { [unknown]: unknown },
 	name: string?,
@@ -140,6 +146,8 @@ export type StoryGroupSource = {
 }
 
 export type StoryModule<T> = Story<T> | StoryGroup<T>
+-- Runtime validation for this union lives in src/validation/validateStoryModuleSource.luau.
+-- Update it and `normalizeStoryModule` in src/loadStoryModuleData.luau when changing variants here.
 export type StoryModuleSource = StoryDefinitionSource | StoryGroupSource
 
 export type LoadedStory<T> = {
