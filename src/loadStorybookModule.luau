@@ -5,7 +5,7 @@ local describeLoadError = require("@root/describeLoadError")
 local excludeFromCharmFreeze = require("@root/stores/excludeFromCharmFreeze")
 local migrateLegacyPackages = require("@root/migrateLegacyPackages")
 local types = require("@root/types")
-local validate = require("@root/validate")
+local validateStorybook = require("@root/validation/validateStorybook")
 
 type LoadedStorybook = types.LoadedStorybook
 type ModuleLoader = ModuleLoader.ModuleLoader
@@ -52,7 +52,7 @@ local function loadStorybookModule(module: ModuleScript, providedLoader: ModuleL
 		end
 	end
 
-	local storybookError = validate.validateStorybook(result)
+	local storybookError = validateStorybook(result)
 	if storybookError then
 		error(`failed to load storybook {module:GetFullName()}: {storybookError}`, 0)
 	end

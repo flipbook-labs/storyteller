@@ -1,17 +1,18 @@
 local ControlType = require("@root/controls/enums/ControlType")
-local validate = require("@root/validate")
+local checkArray = require("@root/validation/checkArray")
+local checkFieldType = require("@root/validation/checkFieldType")
 local validateStoryControlValue = require("@root/controls/validation/validateStoryControlValue")
 
 local function makeBaseControlValidator(defaultType: string): (tbl: { [unknown]: unknown }) -> string?
 	return function(tbl)
-		return validate.checkFieldType(tbl, "default", defaultType)
+		return checkFieldType(tbl, "default", defaultType)
 	end
 end
 
 local function validateNumberBasedControl(tbl: { [unknown]: unknown }): string?
-	local fieldError = validate.checkFieldType(tbl, "default", "number")
-		or validate.checkFieldType(tbl, "range", "NumberRange")
-		or validate.checkFieldType(tbl, "step", "number")
+	local fieldError = checkFieldType(tbl, "default", "number")
+		or checkFieldType(tbl, "range", "NumberRange")
+		or checkFieldType(tbl, "step", "number")
 	if fieldError then
 		return fieldError
 	end
@@ -32,9 +33,9 @@ local function validateListCommon(tbl: { [unknown]: unknown }): string?
 		return 'missing required field "items" (expected an array)'
 	end
 
-	return validate.checkArray(tbl.items, validateStoryControlValue, "items")
-		or validate.checkFieldType(tbl, "sort", "function")
-		or validate.checkFieldType(tbl, "tostring", "function")
+	return checkArray(tbl.items, validateStoryControlValue, "items")
+		or checkFieldType(tbl, "sort", "function")
+		or checkFieldType(tbl, "tostring", "function")
 end
 
 local function validateSelectOneControl(tbl: { [unknown]: unknown }): string?
@@ -65,7 +66,7 @@ local function validateSelectManyControl(tbl: { [unknown]: unknown }): string?
 	end
 
 	if tbl.default ~= nil then
-		local defaultError = validate.checkArray(tbl.default, validateStoryControlValue, "default")
+		local defaultError = checkArray(tbl.default, validateStoryControlValue, "default")
 		if defaultError then
 			return defaultError
 		end

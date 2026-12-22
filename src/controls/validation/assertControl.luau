@@ -1,6 +1,5 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local controlValidators = require("@root/controls/validation/controlValidators")
-local validate = require("@root/validate")
 
 type ControlType = ControlType.ControlType
 
@@ -12,7 +11,7 @@ local function validateControlByType(controlType: ControlType, control: unknown)
 	local tbl = control :: { [unknown]: unknown }
 	local entryType = rawget(tbl, "type")
 	if entryType ~= controlType then
-		local got = if typeof(entryType) == "string" then validate.formatLiteral(entryType) else typeof(entryType)
+		local got = if typeof(entryType) == "string" then `"{entryType}"` else typeof(entryType)
 		return `"type" must be "{controlType}", got {got}`
 	end
 

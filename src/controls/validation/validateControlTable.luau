@@ -1,13 +1,8 @@
+local Sift = require("@pkg/Sift")
+
 local controlValidators = require("@root/controls/validation/controlValidators")
 
-local VALID_CONTROL_TYPES_LIST = (function(): string
-	local names: { string } = {}
-	for controlType in controlValidators do
-		table.insert(names, controlType)
-	end
-	table.sort(names)
-	return table.concat(names, ", ")
-end)()
+local VALID_CONTROL_TYPES_LIST = table.concat(Sift.List.sort(Sift.Dictionary.keys(controlValidators)), ", ")
 
 local function validateControlTable(tbl: { [unknown]: unknown }, label: string): string?
 	local entryType = rawget(tbl, "type")

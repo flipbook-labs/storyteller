@@ -1,3 +1,5 @@
+local Sift = require("@pkg/Sift")
+
 -- UI Labs converts plain primitives and Color3 values alongside explicit
 -- `UILabs.*` controls in the same `controls` table.
 local function isPlainControlValue(value: unknown): boolean
@@ -19,20 +21,10 @@ local function isUILabsControlsSchema(schema: unknown): boolean
 		return false
 	end
 
-	local hasUILabsControl = false
-	for key, value in schema :: { [unknown]: unknown } do
-		if typeof(key) ~= "string" then
-			return false
-		end
-
-		if isUILabsControl(value) then
-			hasUILabsControl = true
-		elseif not isPlainControlValue(value) then
-			return false
-		end
-	end
-
-	return hasUILabsControl
+	local tbl = schema :: { [unknown]: unknown }
+	return Sift.Dictionary.every(tbl, function(value, key)
+		return typeof(key) == "string" and (isUILabsControl(value) or isPlainControlValue(value))
+	end) and Sift.Dictionary.some(tbl, isUILabsControl)
 end
 
 return isUILabsControlsSchema

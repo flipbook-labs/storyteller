@@ -1,8 +1,8 @@
 local isStoryControlValue = require("@root/controls/validation/isStoryControlValue")
 local validateControlTable = require("@root/controls/validation/validateControlTable")
 
-local function validateControlEntry(entry: unknown, controlName: string?): string?
-	local label = if controlName then `control "{controlName}"` else "control"
+local function validateControlEntry(entry: unknown, controlName: string): string?
+	local label = `control "{controlName}"`
 
 	if typeof(entry) ~= "table" then
 		if isStoryControlValue(entry) then

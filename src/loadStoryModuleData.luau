@@ -8,7 +8,8 @@ local loadStorybookModule = require("@root/loadStorybookModule")
 local migrateControlsSchema = require("@root/controls/migrateControlsSchema")
 local migrateLegacyPackages = require("@root/migrateLegacyPackages")
 local types = require("@root/types")
-local validate = require("@root/validate")
+local validateStoryDefinitionSource = require("@root/validation/validateStoryDefinitionSource")
+local validateStoryModuleSource = require("@root/validation/validateStoryModuleSource")
 
 type LoadedStory<T> = types.LoadedStory<T>
 type LoadedStorybook = types.LoadedStorybook
@@ -68,7 +69,7 @@ local function parseStoryEntry(
 	fallbackDescription: string
 ): StoryDefinitionSource
 	local definition: unknown = if typeof(entry) == "table" then entry else { story = entry }
-	local problem = validate.validateStoryDefinitionSource(definition)
+	local problem = validateStoryDefinitionSource(definition)
 	if problem then
 		local fields = definition :: UnknownDict
 		local label = fields.id or fields.name
@@ -130,7 +131,7 @@ local function normalizeStoryModule(requiredStory: unknown, storyModule: ModuleS
 		}
 	end
 
-	local problem = validate.validateStoryModuleSource(requiredStory)
+	local problem = validateStoryModuleSource(requiredStory)
 	if problem then
 		error(
 			`Story is malformed. Check the source of {storyModule:GetFullName()} and make sure its properties are `
