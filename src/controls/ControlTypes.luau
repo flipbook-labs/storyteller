@@ -2,9 +2,9 @@ local ControlType = require("@root/controls/enums/ControlType")
 
 export type ControlType = ControlType.ControlType
 
--- Runtime checks for allowed value types live in src/controls/validation/isStoryControlValue.luau.
+-- Runtime validation for this type lives in src/controls/validation/isStoryControlValue.luau.
 -- Update that module and the type lists in validateStoryControlValue.luau, validateInputStoryControlValue.luau,
--- and validateControlsSchema.luau when changing this union.
+-- and validateControlsSchema.luau when changing this type.
 export type StoryControlValue = boolean | number | string | Color3 | DateTime | EnumItem | Instance
 
 type TostringFn = (value: StoryControlValue) -> string
@@ -73,18 +73,18 @@ export type AdvancedStoryControl = SliderControl | ListBasedStoryControl
 export type RobloxStoryControl = ColorControl | DateControl | ObjectControl
 export type NumberBasedStoryControl = NumberControl | SliderControl
 
--- Runtime validation for each control's fields lives in src/controls/validation/controlValidators.luau,
+-- Runtime validation for this type lives in src/controls/validation/controlValidators.luau,
 -- keyed by src/controls/enums/ControlType.luau. Update both when adding or changing control types or options.
 export type StoryControl = PrimitiveStoryControl | AdvancedStoryControl | RobloxStoryControl
 
--- Runtime validation for this schema lives in src/controls/validation/validateControlsSchema.luau.
+-- Runtime validation for this type lives in src/controls/validation/validateControlsSchema.luau.
 -- Update it when changing what entries a schema accepts.
 export type StoryControlsSchema = {
 	[string]: StoryControl | StoryControlValue,
 }
 
--- Runtime validation for values passed in a story's `controls` table lives in
--- src/controls/validation/validateInputStoryControlValue.luau. Update it when changing this union.
+-- Runtime validation for this type lives in src/controls/validation/validateInputStoryControlValue.luau.
+-- Update it when changing this type.
 export type InputStoryControlValue = StoryControlValue | { StoryControlValue }
 
 export type StoryControls = {
