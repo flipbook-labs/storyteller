@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.18.0
+
+Features 1 · Changes 1 · Internal 1
+
+### Features
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.png" alt="Controls" height="18" align="texttop" /></picture> Export generic list controls, typed StoryProps, StoryModule, and ExtraStoryProps for story authors. ([#263](https://github.com/flipbook-labs/storyteller/pull/263))
+
+### Changes
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.png" alt="Controls" height="18" align="texttop" /></picture> Replace GreenTea and `t` with hand-written Luau types and validators that report concise, field-level errors. ([#259](https://github.com/flipbook-labs/storyteller/pull/259))
+
+### Internal
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.png" alt="Tooling" height="18" align="texttop" /></picture> Upgrade CodeQuality to v0.10.0 to run the comment length, constructor function, and Roblox engine API lint rules. ([#258](https://github.com/flipbook-labs/storyteller/pull/258))
+
 ## v1.17.0
 
 Features 1 · Fixes 2 · Internal 2
