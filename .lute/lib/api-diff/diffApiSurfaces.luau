@@ -2,6 +2,7 @@ local diffTypes = require("./diffTypes")
 local enums = require("./enums")
 local formatDeclaration = require("./formatDeclaration")
 local formatType = require("./formatType")
+local mapTypeReferences = require("./mapTypeReferences")
 local substituteGenerics = require("./substituteGenerics")
 local types = require("./types")
 
@@ -49,6 +50,11 @@ end
 	doesn't change anything for them. This gives the baseline's parameters the
 	names they have now, so that `Box<T> = { value: T }` and `Box<U> = { value: U }`
 	compare as equal.
+
+	A new name can clash with a generic that a function type inside declares. In
+	`Box<T> = { make: <U>() -> T }`, renaming `T` to `U` would make `make` return
+	its own `U`. When that would happen, the baseline keeps its names, and the
+	rename shows up as a change.
 ]]
 local function matchGenericNames(old: types.TypeExport, new: types.TypeExport): types.TypeExport
 	local bindings: { [string]: types.TypeExpr } = {}
@@ -64,6 +70,19 @@ local function matchGenericNames(old: types.TypeExport, new: types.TypeExport): 
 		end
 	end
 	if not hasRenames then
+		return old
+	end
+
+	local hasClash = false
+	mapTypeReferences(old.type, function(node: types.TypeExpr, functionGenerics): types.TypeExpr?
+		local name = if node.prefix == nil then node.name else nil
+		local binding = if name then bindings[name] else nil
+		if name and binding and binding.name and functionGenerics[binding.name] and not functionGenerics[name] then
+			hasClash = true
+		end
+		return nil
+	end)
+	if hasClash then
 		return old
 	end
 

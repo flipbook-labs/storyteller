@@ -553,4 +553,23 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 
 		assert.eq(#report.changes, 0)
 	end)
+
+	suite:case("still reports a rename that a function's own generic would capture", function()
+		local base = makeSurface("v1.17.0", {}, {
+			Box = {
+				generics = { "T" },
+				body = "{ make: <U>() -> T }",
+			},
+		})
+		local head = makeSurface("HEAD", {}, {
+			Box = {
+				generics = { "U" },
+				body = "{ make: <U>() -> U }",
+			},
+		})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.hasBreakingChanges, true)
+	end)
 end)
