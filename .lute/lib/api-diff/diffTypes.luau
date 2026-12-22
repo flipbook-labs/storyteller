@@ -459,6 +459,12 @@ local function diffUnions(
 		end
 	end
 
+	-- Members can come out in another order, such as after an alias's generic
+	-- parameters are filled in. The same members in any order are the same union.
+	if #added == 0 and #removed == 0 then
+		return true
+	end
+
 	if shared == 0 then
 		return false
 	end

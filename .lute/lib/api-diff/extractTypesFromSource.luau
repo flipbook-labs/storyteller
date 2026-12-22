@@ -5,6 +5,7 @@ local enums = require("./enums")
 local formatType = require("./formatType")
 local mapTypeReferences = require("./mapTypeReferences")
 local parseTypeNode = require("./parseTypeNode")
+local substituteGenerics = require("./substituteGenerics")
 local types = require("./types")
 
 local ExportKind = enums.ExportKind
@@ -126,21 +127,6 @@ local function inlineLocalAliases(expr: types.TypeExpr, mod: ParsedModule, seen:
 	end
 
 	return mapTypeReferences(expr, replace)
-end
-
---[[
-	Fills in an alias's generic parameters. `bindings` maps each parameter's name to
-	the type it stands for, so with `T` bound to `string`, `{ story: T }` becomes
-	`{ story: string }`. A function type in the body that declares its own `T`
-	keeps it.
-]]
-local function substituteGenerics(expr: types.TypeExpr, bindings: { [string]: types.TypeExpr }): types.TypeExpr
-	return mapTypeReferences(expr, function(node: types.TypeExpr, functionGenerics): types.TypeExpr?
-		if node.prefix == nil and node.name and not node.parameters and not functionGenerics[node.name] then
-			return bindings[node.name]
-		end
-		return nil
-	end)
 end
 
 local function extractTypesFromSource(

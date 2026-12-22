@@ -517,4 +517,40 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		assert.eq(severities["collect()..."], Severity.Breaking)
 		assert.eq(severities["print(...)"], Severity.Additive)
 	end)
+
+	suite:case("doesn't report renamed generic parameters", function()
+		local base = makeSurface("v1.17.0", {}, {
+			Box = {
+				generics = { "T", "U" },
+				body = "{ value: U, fallback: T }",
+			},
+		})
+		local head = makeSurface("HEAD", {}, {
+			Box = {
+				generics = { "X", "U" },
+				body = "{ value: U, fallback: X }",
+			},
+		})
+		base.types.Box.generics[2].default = parseTypeText("T")
+		head.types.Box.generics[2].default = parseTypeText("X")
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(#report.changes, 0)
+	end)
+
+	suite:case("doesn't report a union whose members only changed order", function()
+		local base = makeSurface("v1.17.0", {}, {
+			Public = { body = "number | string" },
+		})
+		local head = makeSurface("HEAD", {}, {
+			Public = { body = "number | string" },
+		})
+		local members = head.types.Public.type.members :: { types.TypeExpr }
+		members[1], members[2] = members[2], members[1]
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(#report.changes, 0)
+	end)
 end)
