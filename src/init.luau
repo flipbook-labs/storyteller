@@ -19,8 +19,11 @@ local types = require("@self/types")
 	@class Storyteller
 ]=]
 
-type DefaultListControlItem = ControlTypes.DefaultListControlItem
-type DefaultStoryControls = types.DefaultStoryControls
+-- `wally-package-types` drops default type parameters whose default is not
+-- exported from this module, which breaks unparameterized references like
+-- `Storyteller.StoryProps` and `Storyteller.CheckControl` in Wally consumers.
+export type DefaultListControlItem = ControlTypes.DefaultListControlItem
+export type DefaultStoryControls = types.DefaultStoryControls
 
 export type StudioTheme = types.StudioTheme
 export type ExtraStoryProps = types.ExtraStoryProps
