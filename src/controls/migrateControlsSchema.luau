@@ -1,7 +1,7 @@
 local ControlTypes = require("@root/controls/ControlTypes")
 local StorytellerV140Migration = require("@root/controls/migrations/storyteller-v1.5.0")
 local UILabsV242Migration = require("@root/controls/migrations/ui-labs-v2.4.2")
-local validateControls = require("@root/controls/validateControls")
+local validateControlsSchema = require("@root/controls/validation/validateControlsSchema")
 
 type StoryControlsSchema = ControlTypes.StoryControlsSchema
 type UILabsControlsSchema = UILabsV242Migration.StoryControlsSchema
@@ -42,14 +42,14 @@ end
 local function migrateControlsSchema(
 	schema: StoryControlsSchema | UILabsControlsSchema | StorytellerV140ControlsSchema
 ): StoryControlsSchema
-	local schemaError = validateControls.validateControlsSchema(schema)
+	local schemaError = validateControlsSchema(schema)
 	if not schemaError then
 		return schema :: StoryControlsSchema
 	end
 
 	local migratedSchema = applyMigration(schema)
 	if migratedSchema then
-		local migratedError = validateControls.validateControlsSchema(migratedSchema)
+		local migratedError = validateControlsSchema(migratedSchema)
 		if not migratedError then
 			return migratedSchema
 		end

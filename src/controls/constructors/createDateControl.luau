@@ -1,6 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
-local validateControls = require("@root/controls/validateControls")
+local assertControl = require("@root/controls/validation/assertControl")
 
 type DateControl = ControlTypes.DateControl
 
@@ -10,7 +10,7 @@ local function createDateControl(default: DateTime?): DateControl
 		default = default,
 	}
 
-	validateControls.assertControl(ControlType.Date, control)
+	assertControl(ControlType.Date, control)
 
 	return control
 end

@@ -2,7 +2,7 @@ local ControlType = require("@root/controls/enums/ControlType")
 
 export type ControlType = ControlType.ControlType
 
--- Keep validateControls.luau in sync when adding or changing control types.
+-- Keep controls/validation/controlValidators.luau in sync when adding or changing control types.
 export type StoryControlValue = boolean | number | string | Color3 | DateTime | EnumItem | Instance
 
 type TostringFn = (value: StoryControlValue) -> string

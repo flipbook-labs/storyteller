@@ -1,6 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
-local validateControls = require("@root/controls/validateControls")
+local assertControl = require("@root/controls/validation/assertControl")
 
 type BooleanControl = ControlTypes.BooleanControl
 
@@ -10,7 +10,7 @@ local function createBooleanControl(default: boolean?): BooleanControl
 		default = default,
 	}
 
-	validateControls.assertControl(ControlType.Boolean, control)
+	assertControl(ControlType.Boolean, control)
 
 	return control
 end

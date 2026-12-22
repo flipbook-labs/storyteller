@@ -1,10 +1,10 @@
 local ControlTypes = require("@root/controls/ControlTypes")
-local validateControls = require("@root/controls/validateControls")
+local isStoryControlValue = require("@root/controls/validation/isStoryControlValue")
 
 type StoryControlValue = ControlTypes.StoryControlValue
 
 local function toStoryControlValue<T>(value: T): StoryControlValue?
-	if validateControls.isStoryControlValue(value) then
+	if isStoryControlValue(value) then
 		return (value :: unknown) :: StoryControlValue
 	end
 	return nil

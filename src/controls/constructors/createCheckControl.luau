@@ -1,6 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
-local validateControls = require("@root/controls/validateControls")
+local assertControl = require("@root/controls/validation/assertControl")
 
 type CheckControl = ControlTypes.CheckControl
 type CheckOptions = ControlTypes.CheckOptions
@@ -18,7 +18,7 @@ local function createCheckControl(items: { StoryControlValue }, options: CheckOp
 		end
 	end
 
-	validateControls.assertControl(ControlType.Check, control)
+	assertControl(ControlType.Check, control)
 
 	return control
 end

@@ -3,8 +3,9 @@ local ControlTypes = require("@root/controls/ControlTypes")
 local toStoryControl = require("@root/controls/parsing/toStoryControl")
 local toStoryControlValue = require("@root/controls/parsing/toStoryControlValue")
 local transformControlValue = require("@root/controls/parsing/transformControlValue")
-local validateControls = require("@root/controls/validateControls")
+local validateInputStoryControlValue = require("@root/controls/validation/validateInputStoryControlValue")
 local validateListControlHasControlValue = require("@root/controls/parsing/validateListControlHasControlValue")
+local validateStoryControl = require("@root/controls/validation/validateStoryControl")
 
 type StoryControlsSchema = ControlTypes.StoryControlsSchema
 type StoryControls = ControlTypes.StoryControls
@@ -31,7 +32,7 @@ local function hydrateControls(schema: StoryControlsSchema, controls: StoryContr
 		local controlSchema = toStoryControl(controlSchemaOrValue)
 
 		if controlSchema then
-			local schemaError = validateControls.validateStoryControl(controlSchema, controlName)
+			local schemaError = validateStoryControl(controlSchema, controlName)
 			if schemaError then
 				error(`Invalid controls schema: {schemaError}`, 0)
 			end
@@ -50,7 +51,7 @@ local function hydrateControls(schema: StoryControlsSchema, controls: StoryContr
 			local transformed = transformControlValue(controlSchema, controlValue)
 
 			if transformed ~= nil then
-				local valueError = validateControls.validateInputStoryControlValue(transformed)
+				local valueError = validateInputStoryControlValue(transformed)
 				if valueError then
 					error(`Invalid value for control "{controlName}": {valueError}`, 0)
 				end

@@ -1,6 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
-local validateControls = require("@root/controls/validateControls")
+local assertControl = require("@root/controls/validation/assertControl")
 
 type ObjectControl = ControlTypes.ObjectControl
 
@@ -10,7 +10,7 @@ local function createObjectControl(default: Instance?): ObjectControl
 		default = default,
 	}
 
-	validateControls.assertControl(ControlType.Object, control)
+	assertControl(ControlType.Object, control)
 
 	return control
 end
