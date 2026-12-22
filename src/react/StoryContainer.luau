@@ -159,8 +159,9 @@ local function StoryContainer(props: {
 		} :: { unknown }
 	)
 
-	-- react-lua's `ReactElement<P, T>` has an invariant `props` field that
-	-- Luau's new solver rejects where `React.ReactNode` is expected.
+	-- `React.createElement` returns a `ReactElement` whose concrete props table
+	-- does not widen to `React.ReactNode`'s broader props field under Luau's
+	-- new solver, so we narrow through `unknown` to return a `React.ReactNode`.
 	return (
 		React.createElement("Frame", {
 			Size = UDim2.fromScale(1, 1),

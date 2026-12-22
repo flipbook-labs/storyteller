@@ -41,7 +41,7 @@ local function createFusionRenderer(packages: Packages): StoryRenderer<Instance>
 		local transformed = table.clone(props)
 
 		-- Fusion 0.2 attaches a strict `__index` metatable that throws on missing
-		-- keys, so probing for Fusion 0.3's `scoped` must bypass `__index`.
+		-- keys, so probing for Fusion v3's `scoped` must bypass `__index`.
 		local scoped = rawget(Fusion :: { [string]: unknown }, "scoped") :: ((self: unknown) -> FusionScope)?
 		if not scope and scoped then
 			-- Fusion V3

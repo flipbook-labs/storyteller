@@ -19,13 +19,22 @@ local types = require("@self/types")
 	@class Storyteller
 ]=]
 
+type DefaultListControlItem = ControlTypes.DefaultListControlItem
+type DefaultStoryControls = types.DefaultStoryControls
+
+export type StudioTheme = types.StudioTheme
+export type ExtraStoryProps = types.ExtraStoryProps
+export type StoryPackages = types.StoryPackages
 export type RenderLifecycle = types.RenderLifecycle
-export type Story<T> = types.Story<T>
+export type Story<T = unknown, Controls = DefaultStoryControls> = types.Story<T, Controls>
+export type StoryEntry<T = unknown, Controls = DefaultStoryControls> = types.StoryEntry<T, Controls>
+export type StoryGroup<T = unknown, Controls = DefaultStoryControls> = types.StoryGroup<T, Controls>
+export type StoryModule<T = unknown, Controls = DefaultStoryControls> = types.StoryModule<T, Controls>
 export type LoadedStory<T> = types.LoadedStory<T>
 export type Storybook = types.Storybook
 export type LoadedStorybook = types.LoadedStorybook
 export type UnavailableStorybook = types.UnavailableStorybook
-export type StoryProps = types.StoryProps
+export type StoryProps<Controls = DefaultStoryControls> = types.StoryProps<Controls>
 export type StoryRenderer<T> = types.StoryRenderer<T>
 export type LoadedStoryModule = types.LoadedStoryModule
 export type UnavailableStoryModule = types.UnavailableStoryModule
@@ -35,16 +44,20 @@ export type StoryModuleRecords = types.StoryModuleRecords
 export type StoryModuleRequestPriority = types.StoryModuleRequestPriority
 
 export type BooleanControl = ControlTypes.BooleanControl
-export type CheckControl = ControlTypes.CheckControl
+export type CheckOptions<T = StoryControlValue> = ControlTypes.CheckOptions<T>
+export type CheckControl<T = DefaultListControlItem> = ControlTypes.CheckControl<T>
 export type ColorControl = ControlTypes.ColorControl
 export type ColourControl = ControlTypes.ColourControl
 export type ControlType = ControlTypes.ControlType
 export type DateControl = ControlTypes.DateControl
-export type MultiSelectControl = ControlTypes.MultiSelectControl
+export type MultiSelectOptions<T = StoryControlValue> = ControlTypes.MultiSelectOptions<T>
+export type MultiSelectControl<T = DefaultListControlItem> = ControlTypes.MultiSelectControl<T>
 export type NumberControl = ControlTypes.NumberControl
 export type ObjectControl = ControlTypes.ObjectControl
-export type RadioControl = ControlTypes.RadioControl
-export type SelectControl = ControlTypes.SelectControl
+export type RadioOptions<T = StoryControlValue> = ControlTypes.RadioOptions<T>
+export type RadioControl<T = DefaultListControlItem> = ControlTypes.RadioControl<T>
+export type SelectOptions<T = StoryControlValue> = ControlTypes.SelectOptions<T>
+export type SelectControl<T = DefaultListControlItem> = ControlTypes.SelectControl<T>
 export type SliderControl = ControlTypes.SliderControl
 export type StoryControl = ControlTypes.StoryControl
 export type StoryControls = ControlTypes.StoryControls

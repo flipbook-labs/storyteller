@@ -31,8 +31,13 @@ local function StorytellerProvider(storytellerProviderProps: StorytellerProvider
 		return store.acquire()
 	end, { store } :: { unknown })
 
-	-- react-lua types `createElement` against `ReactProviderType<any>`, which
-	-- Luau's new solver rejects for typed providers because generics are invariant.
+	--[[
+		`React.createElement` expects `ReactProviderType<any>`, which rejects
+		typed providers under Luau's new solver because their table fields are
+		invariant. Casting `Provider` to a two-argument function component keeps
+		`{ value = context }` type-checked. The final cast widens the returned
+		`ReactElement` to `React.ReactNode`.
+	]]
 	local provider = (StorytellerContext.Provider :: unknown) :: (
 		props: { value: StorytellerContext },
 		context: unknown

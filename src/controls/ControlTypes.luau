@@ -6,8 +6,8 @@ export type ControlType = ControlType.ControlType
 -- Update it when changing this type.
 export type StoryControlValue = boolean | number | string | Color3 | DateTime | EnumItem | Instance
 
-type TostringFn = (value: StoryControlValue) -> string
-type SortFn = (a: StoryControlValue, b: StoryControlValue) -> boolean
+type TostringFn<T = StoryControlValue> = (value: T) -> string
+type SortFn<T = StoryControlValue> = (a: T, b: T) -> boolean
 
 type BaseControl<Type, Value> = {
 	type: Type,
@@ -21,16 +21,16 @@ type BaseNumberControl<Type> = {
 	range: NumberRange?,
 }
 
-type SelectOneOptions = {
-	default: StoryControlValue?,
-	tostring: TostringFn?,
-	sort: SortFn?,
+type SelectOneOptions<T = StoryControlValue> = {
+	default: T?,
+	tostring: TostringFn<T>?,
+	sort: SortFn<T>?,
 }
 
-type SelectManyOptions = {
-	default: { StoryControlValue }?,
-	tostring: TostringFn?,
-	sort: SortFn?,
+type SelectManyOptions<T = StoryControlValue> = {
+	default: { T }?,
+	tostring: TostringFn<T>?,
+	sort: SortFn<T>?,
 }
 
 export type BooleanControl = BaseControl<"Boolean", boolean>
@@ -42,29 +42,52 @@ export type ColourControl = ColorControl
 export type DateControl = BaseControl<"Date", DateTime>
 export type ObjectControl = BaseControl<"Object", Instance>
 
-export type SelectOptions = SelectOneOptions
-export type SelectControl = {
+--[[
+	List controls carry invariant `items: { T }` tables and contravariant
+	`tostring`/`sort` callbacks, so Luau rejects `SelectControl<string>` where
+	`SelectControl<StoryControlValue>` is expected. Defaulting `T` to `any` lets
+	unparameterized `SelectControl`, `RadioControl`, `MultiSelectControl`,
+	`CheckControl`, and `StoryControl` accept any typed list control without
+	casts while `createSelectControl({ "A", "B" })` still infers `SelectControl<string>`.
+]]
+-- lute-lint-ignore(no_any)
+export type DefaultListControlItem = any
+
+export type SelectOptions<T = StoryControlValue> = SelectOneOptions<T>
+export type SelectControl<T = DefaultListControlItem> = {
 	type: "Select",
-	items: { StoryControlValue },
-} & SelectOneOptions
+	items: { T },
+	default: T?,
+	tostring: TostringFn<T>?,
+	sort: SortFn<T>?,
+}
 
-export type RadioOptions = SelectOneOptions
-export type RadioControl = {
+export type RadioOptions<T = StoryControlValue> = SelectOneOptions<T>
+export type RadioControl<T = DefaultListControlItem> = {
 	type: "Radio",
-	items: { StoryControlValue },
-} & SelectOneOptions
+	items: { T },
+	default: T?,
+	tostring: TostringFn<T>?,
+	sort: SortFn<T>?,
+}
 
-export type MultiSelectOptions = SelectManyOptions
-export type MultiSelectControl = {
+export type MultiSelectOptions<T = StoryControlValue> = SelectManyOptions<T>
+export type MultiSelectControl<T = DefaultListControlItem> = {
 	type: "MultiSelect",
-	items: { StoryControlValue },
-} & SelectManyOptions
+	items: { T },
+	default: { T }?,
+	tostring: TostringFn<T>?,
+	sort: SortFn<T>?,
+}
 
-export type CheckOptions = SelectManyOptions
-export type CheckControl = {
+export type CheckOptions<T = StoryControlValue> = SelectManyOptions<T>
+export type CheckControl<T = DefaultListControlItem> = {
 	type: "Check",
-	items: { StoryControlValue },
-} & SelectManyOptions
+	items: { T },
+	default: { T }?,
+	tostring: TostringFn<T>?,
+	sort: SortFn<T>?,
+}
 
 export type PrimitiveStoryControl = StringControl | BooleanControl | NumberControl
 export type ListBasedStoryControl = SelectControl | MultiSelectControl | CheckControl | RadioControl
