@@ -24,9 +24,11 @@ local types = require("@self/types")
 -- `Storyteller.CheckControl` fail to typecheck in Wally consumers.
 export type DefaultListControlItem = ControlTypes.DefaultListControlItem
 export type DefaultStoryControls = types.DefaultStoryControls
+export type DefaultStoryJourneys = types.DefaultStoryJourneys
 
 export type StudioTheme = types.StudioTheme
 export type ExtraStoryProps = types.ExtraStoryProps
+export type StoryJourneys = types.StoryJourneys
 export type StoryPackages = types.StoryPackages
 export type RenderLifecycle = types.RenderLifecycle
 export type Story<T = unknown, Controls = DefaultStoryControls> = types.Story<T, Controls>

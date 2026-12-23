@@ -18,6 +18,7 @@ local function validateStoryDefinitionSource(value: unknown): string?
 		or checkOptionalStringDict(tbl, "controls")
 		or checkOptionalStringDict(tbl, "packages")
 		or checkOptionalStringDict(tbl, "props")
+		or checkOptionalStringDict(tbl, "journeys")
 end
 
 return validateStoryDefinitionSource

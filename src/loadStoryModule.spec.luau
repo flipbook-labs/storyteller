@@ -770,6 +770,133 @@ test("rejects malformed props", function()
 	end).toThrow("Story is malformed")
 end)
 
+describe("journeys", function()
+	test("loads journeys onto a single LoadedStory", function()
+		local storyModule = createMockStoryModule([[
+			return {
+				story = function() end,
+				journeys = {
+					smoke = function() end,
+					detailed = {
+						startTime = 0.5,
+						play = function() end,
+					},
+				},
+			}
+		]])
+
+		local story = loadStoryModule(storyModule, mockPlainStorybook)
+
+		expect(story.journeys).toEqual({
+			smoke = expect.any("function"),
+			detailed = {
+				startTime = 0.5,
+				play = expect.any("function"),
+			},
+		})
+	end)
+
+	test("merges group-level journeys with per-story journeys", function()
+		local storyModule = createMockStoryModule([[
+			local sharedJourney = function()
+				return "group-shared"
+			end
+			local defaultOverride = function()
+				return "group-default"
+			end
+			local storyOverride = function()
+				return "story-override"
+			end
+			local storyOnly = function()
+				return "story-only"
+			end
+
+			return {
+				journeys = {
+					shared = sharedJourney,
+					overridden = defaultOverride,
+				},
+				stories = {
+					{
+						name = "First",
+						story = function() end,
+						journeys = {
+							overridden = storyOverride,
+							localOnly = storyOnly,
+						},
+					},
+					{
+						name = "Second",
+						story = function() end,
+					},
+				},
+			}
+		]])
+
+		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+
+		local firstJourneys = stories[1].journeys :: { [string]: () -> string }
+		local secondJourneys = stories[2].journeys :: { [string]: () -> string }
+		expect(firstJourneys.shared()).toBe("group-shared")
+		expect(firstJourneys.overridden()).toBe("story-override")
+		expect(firstJourneys.localOnly()).toBe("story-only")
+		expect(secondJourneys.shared()).toBe("group-shared")
+		expect(secondJourneys.overridden()).toBe("group-default")
+		expect(secondJourneys.localOnly).toBeNil()
+	end)
+
+	test("rejects malformed journeys on a single story", function()
+		local nonTable = createMockStoryModule([[
+			return {
+				story = function() end,
+				journeys = "not a dictionary",
+			}
+		]])
+		expect(function()
+			loadStoryModule(nonTable, mockPlainStorybook)
+		end).toThrow(`"journeys" must be a dictionary with string keys, got string`)
+
+		local arrayJourneys = createMockStoryModule([[
+			return {
+				story = function() end,
+				journeys = { function() end },
+			}
+		]])
+		expect(function()
+			loadStoryModule(arrayJourneys, mockPlainStorybook)
+		end).toThrow(`"journeys" keys must be string, got number`)
+	end)
+
+	test("rejects malformed journeys on a story group and story entry", function()
+		local badGroup = createMockStoryModule([[
+			return {
+				journeys = 123,
+				stories = {
+					{ story = function() end },
+				},
+			}
+		]])
+		expect(function()
+			loadStoriesFromModule(badGroup, mockPlainStorybook)
+		end).toThrow(`"journeys" must be a dictionary with string keys, got number`)
+
+		local badEntry = createMockStoryModule([[
+			return {
+				stories = {
+					{
+						name = "BadJourneys",
+						story = function() end,
+						journeys = { function() end },
+					},
+				},
+			}
+		]])
+		expect(function()
+			loadStoriesFromModule(badEntry, mockPlainStorybook)
+		end).toThrow(`"journeys" keys must be string, got number`)
+	end)
+end)
+
 describe("frozen Charm state (Studio behavior)", function()
 	local prevFrozen: boolean = Charm.flags.frozen
 

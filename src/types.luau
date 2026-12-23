@@ -110,6 +110,23 @@ export type UnavailableStorybook = {
 	storybook: LoadedStorybook,
 }
 
+-- A dictionary read from Story source before its values have been checked.
+export type UnknownDict = {
+	[string]: unknown,
+}
+
+export type StoryJourneys = UnknownDict
+
+--[[
+	Luau's old solver infers an inline `journeys = { ... }` literal as a closed
+	table whose fields do not unify with `StoryJourneys` (`{ [string]: unknown }`).
+	Used on authoring types until Storyteller adopts Luau's new solver.
+]]
+-- lute-lint-ignore(no_any)
+export type DefaultStoryJourneys = {
+	[string]: any,
+}
+
 export type Story<T = unknown, Controls = DefaultStoryControls> = {
 	story: T
 		| ((props: StoryProps<Controls>) -> T)
@@ -122,11 +139,7 @@ export type Story<T = unknown, Controls = DefaultStoryControls> = {
 	packages: StoryPackages?,
 	summary: string?,
 	props: ExtraStoryProps?,
-}
-
--- A dictionary read from Story source before its values have been checked.
-export type UnknownDict = {
-	[string]: unknown,
+	journeys: DefaultStoryJourneys?,
 }
 
 -- Runtime validation for this type lives in src/validation/validateStoryDefinitionSource.luau.
@@ -139,6 +152,7 @@ export type StoryDefinitionSource = {
 	controls: UnknownDict?,
 	packages: UnknownDict?,
 	props: UnknownDict?,
+	journeys: UnknownDict?,
 }
 
 export type StoryEntry<T = unknown, Controls = DefaultStoryControls> =
@@ -153,6 +167,7 @@ export type StoryGroup<T = unknown, Controls = DefaultStoryControls> = {
 	controls: DefaultStoryControls?,
 	packages: StoryPackages?,
 	props: ExtraStoryProps?,
+	journeys: DefaultStoryJourneys?,
 }
 
 -- Runtime validation for this type lives in src/validation/validateStoryModuleSource.luau.
@@ -164,6 +179,7 @@ export type StoryGroupSource = {
 	controls: UnknownDict?,
 	packages: UnknownDict?,
 	props: UnknownDict?,
+	journeys: UnknownDict?,
 }
 
 export type StoryModule<T = unknown, Controls = DefaultStoryControls> = Story<T, Controls> | StoryGroup<T, Controls>
@@ -182,6 +198,7 @@ export type LoadedStory<T> = {
 	summary: string?,
 	controls: StoryControlsSchema?,
 	props: ExtraStoryProps?,
+	journeys: StoryJourneys?,
 }
 
 export type StoryRequest = {
