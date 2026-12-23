@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.19.0
+
+Features 1 · Internal 1
+
+### Features
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-light.png" alt="Loading" height="18" align="texttop" /></picture> Add an optional journeys dictionary field to Story, StoryGroup, and LoadedStory. ([#270](https://github.com/flipbook-labs/storyteller/pull/270))
+
+### Internal
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.png" alt="Tooling" height="18" align="texttop" /></picture> Upgrade Lute, StyLua, luau-lsp, Rojo, CodeQuality, AgentSkills, and CI workflow pins to current versions. ([#268](https://github.com/flipbook-labs/storyteller/pull/268))
+
 ## v1.18.1
 
 Fixes 1
