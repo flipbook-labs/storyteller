@@ -1,6 +1,6 @@
-local CodeQuality = require("@lpm/code-quality@v0.10.0")
+local CodeQuality = require("@lpm/code-quality@v0.11.0")
 local FlipbookBatteries = require("@lpm/flipbook-batteries@v0.14.0")
-local cli = require("@lpm/batteries@v1.0.1-nightly.20261115/cli")
+local cli = require("@lpm/batteries@v1.0.1-nightly.20261219/cli")
 local fs = require("@std/fs")
 local process = require("@std/process")
 
