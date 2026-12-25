@@ -1,4 +1,5 @@
 local Charm = require("@pkg/Charm")
+local Sift = require("@pkg/Sift")
 
 local QUERY_STEP_COOLDOWN_SEC = 0.2
 
@@ -42,18 +43,6 @@ local function normalizeRoots(root: Instance?, roots: { Instance }?): { Instance
 	return {}
 end
 
-local function areRootsEqual(a: { Instance }, b: { Instance }): boolean
-	if #a ~= #b then
-		return false
-	end
-	for index, root in a do
-		if b[index] ~= root then
-			return false
-		end
-	end
-	return true
-end
-
 local function query(options: QueryOptions): QueryResult
 	local activeRoots = normalizeRoots(options.root, options.roots)
 	local getRoots, setActiveRoots = Charm.signal<<{ Instance }>>(activeRoots)
@@ -94,7 +83,7 @@ local function query(options: QueryOptions): QueryResult
 		if isDestroyed then
 			return
 		end
-		if areRootsEqual(activeRoots, nextRoots) then
+		if Sift.Array.equals(activeRoots, nextRoots) then
 			return
 		end
 

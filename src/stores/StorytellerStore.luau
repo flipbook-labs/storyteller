@@ -71,18 +71,6 @@ local function normalizeRoots(value: Instance | { Instance }): { Instance }
 	return table.clone(value :: { Instance })
 end
 
-local function areRootsEqual(a: { Instance }, b: { Instance }): boolean
-	if #a ~= #b then
-		return false
-	end
-	for index, root in a do
-		if b[index] ~= root then
-			return false
-		end
-	end
-	return true
-end
-
 local StorytellerStore = {}
 
 function StorytellerStore.new(roots: Instance | { Instance }): StorytellerStore
@@ -196,7 +184,7 @@ function StorytellerStore.new(roots: Instance | { Instance }): StorytellerStore
 		end
 
 		local cloned = table.clone(nextRoots)
-		if areRootsEqual(activeRoots, cloned) then
+		if Sift.Array.equals(activeRoots, cloned) then
 			return
 		end
 
