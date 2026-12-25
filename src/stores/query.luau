@@ -4,7 +4,10 @@ local QUERY_STEP_COOLDOWN_SEC = 0.2
 
 export type QueryOptions = {
 	-- The root Instance that will have its descendants queried for matches.
-	root: Instance,
+	root: Instance?,
+
+	-- Root Instances whose descendants will be queried for matches.
+	roots: { Instance }?,
 
 	-- Selector pattern that will be used to query for matches.
 	-- Read more: https://create.roblox.com/docs/reference/engine/classes/Instance#QueryDescendants
@@ -19,6 +22,9 @@ export type QueryResult = {
 	-- Returns a snapshot of the current matched Instances
 	get: () -> { Instance },
 
+	getRoots: () -> { Instance },
+	setRoots: (roots: { Instance }) -> (),
+
 	-- Destroys the query, disconnecting open connections and cleaning itself up.
 	destroy: () -> (),
 
@@ -26,7 +32,31 @@ export type QueryResult = {
 	stop: () -> (),
 }
 
+local function normalizeRoots(root: Instance?, roots: { Instance }?): { Instance }
+	if roots then
+		return table.clone(roots)
+	elseif root then
+		local single: { Instance } = { root }
+		return single
+	end
+	return {}
+end
+
+local function areRootsEqual(a: { Instance }, b: { Instance }): boolean
+	if #a ~= #b then
+		return false
+	end
+	for index, root in a do
+		if b[index] ~= root then
+			return false
+		end
+	end
+	return true
+end
+
 local function query(options: QueryOptions): QueryResult
+	local activeRoots = normalizeRoots(options.root, options.roots)
+	local getRoots, setActiveRoots = Charm.signal<<{ Instance }>>(activeRoots)
 	local getMatches, setMatches = Charm.signal<<{ Instance }>>({})
 
 	local isDestroyed = false
@@ -34,23 +64,46 @@ local function query(options: QueryOptions): QueryResult
 	local generation = 0
 
 	local function queryDescendants(): { Instance }
-		local matches = {}
+		local matches: { Instance } = {}
+		local seen: { [Instance]: true } = {}
 
-		if options.root:IsA(options.selector) then
-			local isMatch = if options.matcher then options.matcher(options.root) else true
-			if isMatch then
-				table.insert(matches, options.root)
+		for _, root in activeRoots do
+			if root:IsA(options.selector) and not seen[root] then
+				local isMatch = if options.matcher then options.matcher(root) else true
+				if isMatch then
+					seen[root] = true
+					table.insert(matches, root)
+				end
 			end
-		end
 
-		for _, instance in options.root:QueryDescendants(options.selector) do
-			local isMatch = if options.matcher then options.matcher(instance) else true
-			if isMatch then
-				table.insert(matches, instance)
+			for _, instance in root:QueryDescendants(options.selector) do
+				if not seen[instance] then
+					local isMatch = if options.matcher then options.matcher(instance) else true
+					if isMatch then
+						seen[instance] = true
+						table.insert(matches, instance)
+					end
+				end
 			end
 		end
 
 		return matches
+	end
+
+	local function setRoots(nextRoots: { Instance })
+		if isDestroyed then
+			return
+		end
+		if areRootsEqual(activeRoots, nextRoots) then
+			return
+		end
+
+		activeRoots = table.clone(nextRoots)
+		setActiveRoots(activeRoots)
+
+		if isRunning then
+			setMatches(queryDescendants())
+		end
 	end
 
 	local function start()
@@ -88,6 +141,8 @@ local function query(options: QueryOptions): QueryResult
 
 	return {
 		get = getMatches,
+		getRoots = getRoots,
+		setRoots = setRoots,
 		destroy = destroy,
 
 		start = start,

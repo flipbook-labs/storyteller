@@ -257,3 +257,57 @@ test("releasing a lease twice cannot stop another consumer", function()
 
 	expect(store.getLoadedStorybooks()).toEqual({})
 end)
+
+test("StorytellerProvider with roots scopes discovery and updates live when roots change", function()
+	local folderA = Instance.new("Folder")
+	local folderB = Instance.new("Folder")
+	local excludedFolder = Instance.new("Folder")
+	table.insert(containers, folderA)
+	table.insert(containers, folderB)
+	table.insert(containers, excludedFolder)
+
+	addStorybook(folderA, "A")
+	addStorybook(folderB, "B")
+	addStorybook(excludedFolder, "Excluded")
+
+	local observedStore: StorytellerStore.StorytellerStore? = nil
+	local function StoreReader()
+		observedStore = useStorytellerStore()
+		return nil
+	end
+
+	local root = createRoot()
+
+	act(function()
+		root:render(React.createElement(Storyteller.StorytellerProvider, {
+			roots = { folderA :: Instance },
+		}, React.createElement(StoreReader)))
+	end)
+
+	waitFor(function()
+		assert(observedStore, "expected provider store")
+		expect(#observedStore.getLoadedStorybooks()).toBe(1)
+	end)
+	assert(observedStore, "expected provider store")
+	local initialStore = observedStore
+	expect(initialStore.getLoadedStorybooks()[1].source).toBe(folderA:FindFirstChild("A.storybook"))
+
+	act(function()
+		root:render(React.createElement(Storyteller.StorytellerProvider, {
+			roots = { folderA :: Instance, folderB :: Instance },
+		}, React.createElement(StoreReader)))
+	end)
+
+	expect(observedStore).toBe(initialStore)
+	waitFor(function()
+		expect(#initialStore.getLoadedStorybooks()).toBe(2)
+	end)
+	local excludedModule = excludedFolder:FindFirstChild("Excluded.storybook") :: ModuleScript
+	expect(table.find(initialStore.getStorybookModules(), excludedModule)).toBeNil()
+
+	act(function()
+		root:render(nil)
+	end)
+
+	expect(initialStore.getLoadedStorybooks()).toEqual({})
+end)

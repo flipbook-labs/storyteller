@@ -39,6 +39,9 @@ export type StorytellerStore = {
 	stop: () -> (),
 	destroy: () -> (),
 
+	getRoots: () -> { Instance },
+	setRoots: (roots: { Instance }) -> (),
+
 	getLoadedStorybooks: () -> { LoadedStorybook },
 	getUnavailableStorybooks: () -> { UnavailableStorybook },
 
@@ -53,12 +56,41 @@ export type StorytellerStore = {
 
 local IS_SANDBOXED = ModuleLoader.isSandboxed()
 
+local function normalizeRoots(value: Instance | { Instance }): { Instance }
+	if typeof(value) == "Instance" then
+		local single: { Instance } = { value }
+		return single
+	end
+
+	-- Tests pass mock tables shaped like an Instance. Check QueryDescendants to distinguish them from a root list.
+	if ((value :: unknown) :: { [string]: unknown }).QueryDescendants ~= nil then
+		local single: { Instance } = { (value :: unknown) :: Instance }
+		return single
+	end
+
+	return table.clone(value :: { Instance })
+end
+
+local function areRootsEqual(a: { Instance }, b: { Instance }): boolean
+	if #a ~= #b then
+		return false
+	end
+	for index, root in a do
+		if b[index] ~= root then
+			return false
+		end
+	end
+	return true
+end
+
 local StorytellerStore = {}
 
-function StorytellerStore.new(root: Instance): StorytellerStore
+function StorytellerStore.new(roots: Instance | { Instance }): StorytellerStore
 	local self = {}
 
+	local activeRoots = normalizeRoots(roots)
 	local connections: { RBXScriptConnection } = {}
+	local rootConnections: { RBXScriptConnection } = {}
 	local disposeStorybookModuleObserver: () -> ()
 	local disposeModulesSubscription: () -> ()
 	local disposeStoryModuleObserver: () -> ()
@@ -122,9 +154,57 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 	self.getOrphanedStoryModules = getOrphanedStoryModules
 
 	local modulesQuery = query({
-		root = root,
+		roots = activeRoots,
 		selector = "ModuleScript",
 	})
+	self.getRoots = modulesQuery.getRoots
+
+	local function disconnectRootConnections()
+		for _, connection in rootConnections do
+			connection:Disconnect()
+		end
+		table.clear(rootConnections)
+	end
+
+	local setRoots: (nextRoots: { Instance }) -> ()
+
+	local function connectRootConnections()
+		disconnectRootConnections()
+		if not isRunning then
+			return
+		end
+
+		for _, root in activeRoots do
+			table.insert(
+				rootConnections,
+				root.Destroying:Connect(function()
+					local remaining: { Instance } = {}
+					for _, currentRoot in activeRoots do
+						if currentRoot ~= root then
+							table.insert(remaining, currentRoot)
+						end
+					end
+					setRoots(remaining)
+				end)
+			)
+		end
+	end
+
+	setRoots = function(nextRoots: { Instance })
+		if isDestroyed then
+			return
+		end
+
+		local cloned = table.clone(nextRoots)
+		if areRootsEqual(activeRoots, cloned) then
+			return
+		end
+
+		activeRoots = cloned
+		modulesQuery.setRoots(activeRoots)
+		connectRootConnections()
+	end
+	self.setRoots = setRoots
 
 	local function classifyModules(modules: { Instance })
 		local stories: { ModuleScript } = {}
@@ -292,6 +372,7 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 		logger.info("stopped")
 
 		modulesQuery.stop()
+		disconnectRootConnections()
 
 		for _, connection in connections do
 			connection:Disconnect()
@@ -348,7 +429,7 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 
 		modulesQuery.start()
 
-		table.insert(connections, root.Destroying:Connect(stop))
+		connectRootConnections()
 		table.insert(connections, script.Destroying:Connect(stop))
 
 		logger.info("started", {
