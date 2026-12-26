@@ -2,6 +2,14 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.19.1
+
+Internal 1
+
+### Internal
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.png" alt="Tooling" height="18" align="texttop" /></picture> Type check Storyteller with Luau's new type solver and verify the published build under the legacy solver. ([#265](https://github.com/flipbook-labs/storyteller/pull/265))
+
 ## v1.19.0
 
 Features 1 · Internal 1

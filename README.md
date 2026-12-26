@@ -10,14 +10,14 @@ With Wally:
 
 ```toml
 [dependencies]
-Storyteller = "flipbook-labs/storyteller@1.19.0"
+Storyteller = "flipbook-labs/storyteller@1.19.1"
 ```
 
 With Lute, add this to `pkg.luau` and run `lute pkg install --vendor`:
 
 ```luau
 storyteller = {
-	rev = "v1.19.0",
+	rev = "v1.19.1",
 	sourceKind = "github",
 	source = "https://github.com/flipbook-labs/storyteller",
 },
