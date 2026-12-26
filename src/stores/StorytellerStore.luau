@@ -73,6 +73,8 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 
 	local pendingStorybookModules: { ModuleScript } = {}
 	local queuedStorybookModules: { [ModuleScript]: boolean } = {}
+	local activeStorybookGenerations: { [ModuleScript]: number } = {}
+	local nextStorybookGeneration = 0
 	local isProcessingStorybookModules = false
 	local storybookLoadGeneration = 0
 
@@ -209,12 +211,21 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 	end
 
 	local function loadStorybook(storybookModule: ModuleScript)
+		local moduleGeneration = activeStorybookGenerations[storybookModule]
+		if moduleGeneration == nil then
+			return
+		end
+
 		local loader = ModuleLoader.createModuleLoader()
 
 		local storybook: LoadedStorybook?
 		local success, result = pcall(function()
 			storybook = loadStorybookModule(storybookModule, loader)
 		end)
+
+		if isDestroyed or not isRunning or activeStorybookGenerations[storybookModule] ~= moduleGeneration then
+			return
+		end
 
 		if success and storybook then
 			logger.info("loaded storybook", storybookModule:GetFullName())
@@ -312,7 +323,11 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 	end
 
 	local function queueStorybookModule(storybookModule: ModuleScript)
-		if queuedStorybookModules[storybookModule] then
+		if
+			not isRunning
+			or activeStorybookGenerations[storybookModule] == nil
+			or queuedStorybookModules[storybookModule]
+		then
 			return
 		end
 
@@ -340,6 +355,7 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 		isProcessingStorybookModules = false
 		table.clear(pendingStorybookModules)
 		table.clear(queuedStorybookModules)
+		table.clear(activeStorybookGenerations)
 
 		logger.info("stopped")
 
@@ -370,25 +386,39 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 		disposeModulesSubscription = Charm.listen(modulesQuery.get, classifyModules)
 
 		disposeStoryModuleObserver = Charm.observe(getStoryModuleSet, function(_, storyModule: ModuleScript)
+			local isActive = true
 			local changedConn = storyModule.Changed:Connect(debounce(function()
+				if not isActive then
+					return
+				end
 				setStoryModules(function(prev)
 					return table.clone(prev)
 				end)
 			end))
 
 			return function()
+				isActive = false
 				changedConn:Disconnect()
 			end
 		end)
 
 		disposeStorybookModuleObserver = Charm.observe(getStorybookModuleSet, function(_, storybookModule: ModuleScript)
+			nextStorybookGeneration += 1
+			local moduleGeneration = nextStorybookGeneration
+			activeStorybookGenerations[storybookModule] = moduleGeneration
 			queueStorybookModule(storybookModule)
 
 			local changedConn = storybookModule.Changed:Connect(debounce(function()
+				if activeStorybookGenerations[storybookModule] ~= moduleGeneration then
+					return
+				end
 				reloadStorybook(storybookModule)
 			end))
 
 			return function()
+				if activeStorybookGenerations[storybookModule] == moduleGeneration then
+					activeStorybookGenerations[storybookModule] = nil
+				end
 				queuedStorybookModules[storybookModule] = nil
 				unloadStorybook(storybookModule)
 				changedConn:Disconnect()

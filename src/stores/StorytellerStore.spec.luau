@@ -942,4 +942,46 @@ describe("multiple roots", function()
 
 		rootB:Destroy()
 	end)
+
+	test("does not reload an excluded Storybook when a debounced edit finishes after setRoots", function()
+		local rootA = new("Folder")
+		local rootB = new("Folder")
+
+		local storybookA = new("ModuleScript", {
+			Name = "A.storybook",
+			Source = 'return { name = "A1", storyRoots = {} }',
+			Parent = rootA,
+		}) :: ModuleScript
+		local storybookB = new("ModuleScript", {
+			Name = "B.storybook",
+			Source = 'return { name = "B", storyRoots = {} }',
+			Parent = rootB,
+		}) :: ModuleScript
+
+		store = StorytellerStore.new({ rootA, rootB })
+		store.start()
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(2)
+		end)
+
+		-- Two edits within the 500 ms debounce window schedule a trailing reload.
+		storybookA.Source = 'return { name = "A2", storyRoots = {} }'
+		storybookA.Source = 'return { name = "A3", storyRoots = {} }'
+
+		store.setRoots({ rootB })
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(1)
+		end)
+
+		task.wait(0.65)
+
+		expect(#store.getLoadedStorybooks()).toBe(1)
+		expect(store.getLoadedStorybooks()[1].source).toBe(storybookB)
+		expect(store.getUnavailableStorybooks()).toEqual({})
+
+		rootA:Destroy()
+		rootB:Destroy()
+	end)
 end)
