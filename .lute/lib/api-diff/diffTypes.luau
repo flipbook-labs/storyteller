@@ -376,6 +376,7 @@ local function diffReturnPacks(
 
 	if #afterTypes < #beforeTypes then
 		if variance == Variance.Contravariant and afterTail then
+			local countBefore = #changes
 			for index = #afterTypes + 1, #beforeTypes do
 				if afterTail.tag == TypePackTag.Variadic and afterTail.type then
 					diffTypeExprs(beforeTypes[index], afterTail.type, variance, exportKind, `{path}()#{index}`, changes)
@@ -391,6 +392,18 @@ local function diffReturnPacks(
 						formatPackTail(afterTail)
 					)
 				end
+			end
+			if #changes == countBefore then
+				pushChange(
+					changes,
+					exportKind,
+					ChangeKind.Removed,
+					Severity.NonBreaking,
+					`{path}()`,
+					`Return value count decreased from {#beforeTypes} to {#afterTypes}`,
+					nil,
+					nil
+				)
 			end
 		else
 			local severity = if variance == Variance.Contravariant then Severity.NonBreaking else Severity.Breaking

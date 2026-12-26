@@ -703,4 +703,23 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		assert.eq(report.hasBreakingChanges, true)
 		assert.eq(report.recommendedBump, BumpKind.Major)
 	end)
+
+	suite:case(
+		"records a non-breaking change when removing a fixed callback return matching the variadic tail",
+		function()
+			local base = makeSurface("v1.17.0", {
+				subscribe = "(callback: () -> (number, ...number)) -> ()",
+			}, {})
+			local head = makeSurface("HEAD", {
+				subscribe = "(callback: () -> ...number) -> ()",
+			}, {})
+
+			local report = diffApiSurfaces(base, head)
+
+			assert.eq(report.hasBreakingChanges, false)
+			assert.eq(report.recommendedBump, BumpKind.Patch)
+			assert.eq(#report.changes, 1)
+			assert.eq(report.changes[1].severity, Severity.NonBreaking)
+		end
+	)
 end)
