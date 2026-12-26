@@ -40,7 +40,7 @@ export type StorytellerStore = {
 	destroy: () -> (),
 
 	getRoots: () -> { Instance },
-	setRoots: (roots: { Instance }) -> (),
+	setRoots: (roots: Instance | { Instance }) -> (),
 
 	getLoadedStorybooks: () -> { LoadedStorybook },
 	getUnavailableStorybooks: () -> { UnavailableStorybook },
@@ -154,7 +154,7 @@ function StorytellerStore.new(roots: Instance | { Instance }): StorytellerStore
 		table.clear(rootConnections)
 	end
 
-	local setRoots: (nextRoots: { Instance }) -> ()
+	local setRoots: (nextRoots: Instance | { Instance }) -> ()
 
 	local function connectRootConnections()
 		disconnectRootConnections()
@@ -178,17 +178,17 @@ function StorytellerStore.new(roots: Instance | { Instance }): StorytellerStore
 		end
 	end
 
-	setRoots = function(nextRoots: { Instance })
+	setRoots = function(nextRoots: Instance | { Instance })
 		if isDestroyed then
 			return
 		end
 
-		local cloned = table.clone(nextRoots)
-		if Sift.Array.equals(activeRoots, cloned) then
+		local normalized = normalizeRoots(nextRoots)
+		if Sift.Array.equals(activeRoots, normalized) then
 			return
 		end
 
-		activeRoots = cloned
+		activeRoots = normalized
 		modulesQuery.setRoots(activeRoots)
 		connectRootConnections()
 	end
@@ -468,8 +468,14 @@ function StorytellerStore.new(roots: Instance | { Instance }): StorytellerStore
 	return self
 end
 
--- Caching relies on this computed staying dependency-free: a Charm signal
--- read during new() would let it re-run and create a second store.
+--[[
+	@deprecated v2.0.0 Scanning `game` by default is deprecated. Pass `roots`
+	to `StorytellerProvider` instead. Storyteller 2.0 removes default `game`
+	scanning.
+
+	Caching relies on this computed staying dependency-free: a Charm signal
+	read during new() would let it re-run and create a second store.
+]]
 StorytellerStore.get = Charm.computed(function(): StorytellerStore
 	return StorytellerStore.new(game)
 end)

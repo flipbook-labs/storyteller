@@ -5,7 +5,8 @@ local StorytellerStore = require("@root/stores/StorytellerStore")
 local useContext = React.useContext
 local useEffect = React.useEffect
 local useMemo = React.useMemo
-local useRef = React.useRef
+
+local DEFAULT_ROOTS: { Instance } = { game }
 
 export type StorytellerContext = {
 	store: StorytellerStore.StorytellerStore,
@@ -13,26 +14,28 @@ export type StorytellerContext = {
 
 export type StorytellerProviderProps = {
 	store: StorytellerStore.StorytellerStore?,
-	roots: { Instance }?,
+	-- @deprecated v2.0.0 Omitting `roots` falls back to scanning all of `game`,
+	-- which is deprecated and will be removed in Storyteller 2.0.
+	roots: (Instance | { Instance })?,
 	children: React.ReactNode,
 }
 
 local StorytellerContext = React.createContext<<StorytellerContext?>>(nil)
 StorytellerContext.displayName = "StorytellerContext"
 
+--[=[
+	Starts Storyteller discovery for the React tree and top-level getters.
+
+	Pass `roots` (an `Instance` or array of `Instance`s) to scope discovery to
+	specific DataModel containers. Omitting `roots` falls back to scanning all
+	of `game`, which is deprecated and will be removed in Storyteller 2.0.
+
+	@tag React
+	@within Storyteller
+]=]
 local function StorytellerProvider(storytellerProviderProps: StorytellerProviderProps)
+	local store = storytellerProviderProps.store or StorytellerStore.get()
 	local hasScopedRoots = storytellerProviderProps.store == nil and storytellerProviderProps.roots ~= nil
-	local latestRootsRef = useRef(storytellerProviderProps.roots)
-	latestRootsRef.current = storytellerProviderProps.roots
-
-	local ownedStore = useMemo(function(): StorytellerStore.StorytellerStore?
-		if not hasScopedRoots then
-			return nil
-		end
-		return StorytellerStore.new(latestRootsRef.current or {})
-	end, { hasScopedRoots })
-
-	local store = storytellerProviderProps.store or ownedStore or StorytellerStore.get()
 
 	local context = useMemo(function(): StorytellerContext
 		return {
@@ -40,24 +43,29 @@ local function StorytellerProvider(storytellerProviderProps: StorytellerProvider
 		}
 	end, { store })
 
+	-- Apply `roots` before `acquire()` starts discovery so mounting a scoped
+	-- provider never triggers an initial `game` scan.
 	useEffect(function()
-		if ownedStore and storytellerProviderProps.roots then
-			ownedStore.setRoots(storytellerProviderProps.roots)
+		if hasScopedRoots and storytellerProviderProps.roots ~= nil then
+			store.setRoots(storytellerProviderProps.roots)
 		end
-	end, { ownedStore, storytellerProviderProps.roots } :: { unknown })
-
-	useEffect(function()
-		if not ownedStore then
-			return
-		end
-		return function()
-			ownedStore.destroy()
-		end
-	end, { ownedStore })
+	end, { store, hasScopedRoots, storytellerProviderProps.roots } :: { unknown })
 
 	useEffect(function()
 		return store.acquire()
 	end, { store })
+
+	-- Runs after `acquire()` cleanup on unmount so restoring `DEFAULT_ROOTS`
+	-- happens while the store is stopped rather than scanning `game`.
+	useEffect(function()
+		if not hasScopedRoots then
+			return
+		end
+
+		return function()
+			store.setRoots(DEFAULT_ROOTS)
+		end
+	end, { store, hasScopedRoots } :: { unknown })
 
 	return React.createElement(StorytellerContext.Provider, {
 		value = context,

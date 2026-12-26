@@ -258,7 +258,12 @@ test("releasing a lease twice cannot stop another consumer", function()
 	expect(store.getLoadedStorybooks()).toEqual({})
 end)
 
-test("StorytellerProvider with roots scopes discovery and updates live when roots change", function()
+test("StorytellerProvider with roots scopes the shared store and top-level getters", function()
+	local sharedStore = createStore()
+	StorytellerStore.get = function()
+		return sharedStore
+	end
+
 	local folderA = Instance.new("Folder")
 	local folderB = Instance.new("Folder")
 	local excludedFolder = Instance.new("Folder")
@@ -278,36 +283,37 @@ test("StorytellerProvider with roots scopes discovery and updates live when root
 
 	local root = createRoot()
 
+	-- Accepts a single Instance as roots.
 	act(function()
 		root:render(React.createElement(Storyteller.StorytellerProvider, {
-			roots = { folderA :: Instance },
+			roots = folderA :: Instance,
 		}, React.createElement(StoreReader)))
 	end)
 
+	expect(observedStore).toBe(sharedStore)
 	waitFor(function()
-		assert(observedStore, "expected provider store")
-		expect(#observedStore.getLoadedStorybooks()).toBe(1)
+		expect(#Storyteller.getLoadedStorybooks()).toBe(1)
 	end)
-	assert(observedStore, "expected provider store")
-	local initialStore = observedStore
-	expect(initialStore.getLoadedStorybooks()[1].source).toBe(folderA:FindFirstChild("A.storybook"))
+	expect(Storyteller.getLoadedStorybooks()[1].source).toBe(folderA:FindFirstChild("A.storybook"))
 
+	-- Accepts an array of Instances and updates live without swapping stores.
 	act(function()
 		root:render(React.createElement(Storyteller.StorytellerProvider, {
 			roots = { folderA :: Instance, folderB :: Instance },
 		}, React.createElement(StoreReader)))
 	end)
 
-	expect(observedStore).toBe(initialStore)
+	expect(observedStore).toBe(sharedStore)
 	waitFor(function()
-		expect(#initialStore.getLoadedStorybooks()).toBe(2)
+		expect(#Storyteller.getLoadedStorybooks()).toBe(2)
 	end)
 	local excludedModule = excludedFolder:FindFirstChild("Excluded.storybook") :: ModuleScript
-	expect(table.find(initialStore.getStorybookModules(), excludedModule)).toBeNil()
+	expect(table.find(sharedStore.getStorybookModules(), excludedModule)).toBeNil()
 
 	act(function()
 		root:render(nil)
 	end)
 
-	expect(initialStore.getLoadedStorybooks()).toEqual({})
+	expect(Storyteller.getLoadedStorybooks()).toEqual({})
+	expect(sharedStore.getRoots()).toEqual({ game })
 end)

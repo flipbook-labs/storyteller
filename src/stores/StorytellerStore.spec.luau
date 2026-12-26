@@ -885,13 +885,14 @@ describe("multiple roots", function()
 		expect(table.find(store.getStorybookModules(), excludedStorybook)).toBeNil()
 
 		-- Removing rootA unloads its storybook and orphans while keeping rootB.
-		store.setRoots({ rootB })
+		store.setRoots(rootB)
 
 		waitFor(function()
 			expect(#store.getLoadedStorybooks()).toBe(1)
 		end)
 		expect(store.getLoadedStorybooks()[1].source).toBe(storybookB)
 		expect(store.getOrphanedStoryModules()).toEqual({ orphanB })
+		expect(store.getRoots()).toEqual({ rootB })
 
 		rootA:Destroy()
 		rootB:Destroy()
