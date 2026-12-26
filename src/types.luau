@@ -57,10 +57,18 @@ export type StoryProps<Controls = DefaultStoryControls> = {
 	[string]: any,
 }
 
-export type RenderLifecycle = {
+export type MountStoryOptions = {
+	controls: StoryControls?,
+	extraProps: ExtraStoryProps?,
+}
+
+export type MountedStory = {
 	update: (controls: StoryControls?, extraProps: ExtraStoryProps?) -> (),
 	unmount: () -> (),
 }
+
+-- Deprecated in v1.20.0. Use `MountedStory` instead.
+export type RenderLifecycle = MountedStory
 
 export type StoryRenderer<T> = {
 	mount: (container: Instance, story: LoadedStory<T>, initialProps: StoryProps) -> (),

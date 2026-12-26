@@ -1,5 +1,3 @@
-local Sift = require("@pkg/Sift")
-
 local findStoryModules = require("@root/findStoryModules")
 local types = require("@root/types")
 
@@ -11,13 +9,11 @@ local types = require("@root/types")
 	@tag Discovery
 	@within Storyteller
 	@since 0.1.0
+	@deprecated v1.20.0 -- Use `findStoryModules` instead.
 ]=]
+@deprecated
 local function findStoryModulesForStorybook(storybook: types.LoadedStorybook): { ModuleScript }
-	local storyModules: { ModuleScript } = {}
-	for _, root in storybook.storyRoots do
-		storyModules = Sift.List.join(storyModules, findStoryModules(root)) :: { ModuleScript }
-	end
-	return storyModules
+	return findStoryModules(storybook)
 end
 
 return findStoryModulesForStorybook

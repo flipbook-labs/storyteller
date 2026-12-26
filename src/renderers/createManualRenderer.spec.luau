@@ -2,7 +2,7 @@ local JestGlobals = require("@pkg/JestGlobals")
 
 local ControlTypes = require("@root/controls/ControlTypes")
 local createStory = require("@root/test-utils/createStory")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local beforeEach = JestGlobals.beforeEach
@@ -39,7 +39,7 @@ test("mounts and unmounts an Instance", function()
 		end,
 	})
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	expect(#container:GetChildren()).toBe(1)
 
@@ -61,7 +61,7 @@ test("mounts and unmounts an Instance via cleanup function", function()
 		end,
 	})
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	expect(#container:GetChildren()).toBe(1)
 
@@ -78,7 +78,7 @@ test("mounts and unmounts an Instance implicitly", function()
 		end,
 	})
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	expect(#container:GetChildren()).toBe(1)
 
@@ -96,7 +96,7 @@ test("render a GuiObject with args", function()
 		isDisabled = true,
 	} :: StoryControlsSchema
 
-	render(container, story)
+	mountStory(container, story)
 
 	local element = container:FindFirstChildWhichIsA("TextButton")
 	assert(element, "no element found")
@@ -112,7 +112,7 @@ test("update the GuiObject on arg changes", function()
 		isDisabled = true,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	local button = container:FindFirstChildWhichIsA("TextButton")
 
@@ -150,7 +150,7 @@ test("update re-renders a story that manages its own cleanup", function()
 		isDisabled = true,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	local label = container:FindFirstChildWhichIsA("TextLabel")
 	assert(label, "no TextLabel found")
@@ -181,7 +181,7 @@ test("lifecycle", function()
 		isDisabled = false,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	expect(#container:GetChildren()).toBe(1)
 
@@ -213,7 +213,7 @@ test("mounts and unmounts a story that is an Instance", function()
 		story = instance,
 	})
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	expect(#container:GetChildren()).toBe(1)
 	expect(instance.Parent).toBe(container)
@@ -237,7 +237,7 @@ test("a story function with two parameters receives the container first", functi
 		end,
 	})
 
-	render(container, story)
+	mountStory(container, story)
 
 	expect(receivedTarget).toBe(container)
 	expect(receivedProps).toMatchObject({
@@ -264,7 +264,7 @@ test("the previous render is cleaned up exactly once per update", function()
 		isDisabled = false,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	expect(cleanups).toBe(0)
 
@@ -291,7 +291,7 @@ test("errors thrown by the story propagate out of render", function()
 	})
 
 	expect(function()
-		render(container, story)
+		mountStory(container, story)
 	end).toThrow("manual story blew up")
 
 	expect(#container:GetChildren()).toBe(0)
@@ -313,7 +313,7 @@ test("mapStory middleware wraps the story", function()
 		end
 	end
 
-	render(container, story)
+	mountStory(container, story)
 
 	expect(container:FindFirstChild("Mapped")).toBeDefined()
 end)
@@ -334,7 +334,7 @@ test("mapDefinition is applied exactly once, at mount", function()
 		return table.clone(storyDefinition :: LoadedStory<unknown>)
 	end
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	expect(applications).toBe(1)
 
@@ -371,7 +371,7 @@ test("mapDefinition can replace the story's component", function()
 		return mapped
 	end
 
-	render(container, story)
+	mountStory(container, story)
 
 	local label = container:FindFirstChildWhichIsA("TextLabel")
 	assert(label, "no TextLabel found")

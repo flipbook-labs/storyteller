@@ -4,7 +4,7 @@ local ReactRoblox = require("@pkg/ReactRoblox")
 
 local ControlTypes = require("@root/controls/ControlTypes")
 local createStory = require("@root/test-utils/createStory")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local beforeEach = JestGlobals.beforeEach
@@ -62,7 +62,7 @@ end)
 
 test("render a functional componnet", function()
 	local story = createReactStory(ButtonStory)
-	render(container, story)
+	mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -77,7 +77,7 @@ test("render a functional componnet", function()
 end)
 
 test("render a class component", function()
-	render(container, createReactStory(ButtonStoryClassComponent))
+	mountStory(container, createReactStory(ButtonStoryClassComponent))
 
 	act(function()
 		task.wait()
@@ -98,7 +98,7 @@ test("render an element", function()
 		},
 	}))
 
-	render(container, story)
+	mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -116,7 +116,7 @@ test("pass controls as props", function()
 		isDisabled = true,
 	} :: StoryControlsSchema
 
-	render(container, story)
+	mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -134,7 +134,7 @@ test("update the component on arg changes", function()
 		isDisabled = true,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -161,7 +161,7 @@ test("renders primitives", function()
 		Text = "Hello, World",
 	}))
 
-	render(container, story)
+	mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -181,7 +181,7 @@ test("lifecycle", function()
 		isDisabled = false,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -234,7 +234,7 @@ test("unmounting runs effect cleanups", function()
 		})
 	end
 
-	local lifecycle = render(container, createReactStory(StoryWithEffect))
+	local lifecycle = mountStory(container, createReactStory(StoryWithEffect))
 
 	act(function()
 		task.wait()
@@ -278,7 +278,7 @@ describe("middleware", function()
 			end
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		act(function()
 			task.wait()
@@ -321,7 +321,7 @@ describe("middleware", function()
 			end
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		act(function()
 			task.wait()
@@ -359,7 +359,7 @@ describe("middleware", function()
 			return table.clone(storyDefinition :: LoadedStory<unknown>)
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		act(function()
 			task.wait()
@@ -396,7 +396,7 @@ describe("middleware", function()
 			return mapped
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		act(function()
 			task.wait()
@@ -413,7 +413,7 @@ test("updating a pre-created element story does not error", function()
 		Text = "Hello, World",
 	}))
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	act(function()
 		task.wait()

@@ -3,7 +3,7 @@ local Roact = require("@pkg/Roact")
 
 local ControlTypes = require("@root/controls/ControlTypes")
 local createStory = require("@root/test-utils/createStory")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local beforeEach = JestGlobals.beforeEach
@@ -51,7 +51,7 @@ end)
 test("render a functional componnet", function()
 	local story = createRoactStory(ButtonStory)
 
-	render(container, story)
+	mountStory(container, story)
 
 	local element = container:GetChildren()[1]
 
@@ -62,7 +62,7 @@ test("render a functional componnet", function()
 end)
 
 test("render a class component", function()
-	render(container, createRoactStory(ButtonStoryClassComponent))
+	mountStory(container, createRoactStory(ButtonStoryClassComponent))
 
 	local element = container:GetChildren()[1]
 
@@ -79,7 +79,7 @@ test("pass controls as props", function()
 		isDisabled = true,
 	} :: StoryControlsSchema
 
-	render(container, story)
+	mountStory(container, story)
 
 	local button = container:FindFirstChildWhichIsA("TextButton")
 
@@ -94,7 +94,7 @@ test("update the component on arg changes", function()
 		isDisabled = true,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	local button = container:FindFirstChildWhichIsA("TextButton")
 
@@ -117,7 +117,7 @@ test("render a pre-created Roact element", function()
 	end
 	local story = createRoactStory(Roact.createElement(TextLabelStory))
 
-	render(container, story)
+	mountStory(container, story)
 
 	local element = container:FindFirstChildOfClass("TextLabel")
 	assert(element, "no element found")
@@ -129,7 +129,7 @@ test("renders primitives", function()
 		Text = "Hello, World",
 	}))
 
-	render(container, story)
+	mountStory(container, story)
 
 	local label = container:FindFirstChildWhichIsA("TextLabel")
 	assert(label, "no TextLabel found")
@@ -145,7 +145,7 @@ test("lifecycle", function()
 		isDisabled = false,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	expect(#container:GetChildren()).toBe(1)
 
@@ -186,7 +186,7 @@ test("unmounting runs willUnmount", function()
 		unmounted = true
 	end
 
-	local lifecycle = render(container, createRoactStory(StoryWithWillUnmount))
+	local lifecycle = mountStory(container, createRoactStory(StoryWithWillUnmount))
 
 	expect(unmounted).toBe(false)
 
@@ -222,7 +222,7 @@ describe("middleware", function()
 			end
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		local element = container:FindFirstChildWhichIsA("TextLabel")
 		assert(element, "no TextLabel found")
@@ -262,7 +262,7 @@ describe("middleware", function()
 			end
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		local element = container:FindFirstChildWhichIsA("TextLabel")
 		assert(element, "no TextLabel found")
@@ -292,7 +292,7 @@ describe("middleware", function()
 			return table.clone(storyDefinition :: LoadedStory<unknown>)
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(applications).toBe(1)
 
@@ -321,7 +321,7 @@ describe("middleware", function()
 			return mapped
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		local label = container:FindFirstChildWhichIsA("TextLabel")
 		assert(label, "no TextLabel found")

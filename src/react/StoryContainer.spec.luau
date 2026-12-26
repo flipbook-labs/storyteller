@@ -64,6 +64,37 @@ test("render and unmount a basic Frame", function()
 end)
 
 describe("controls", function()
+	test("renders the first frame with initial controls that differ from defaults", function()
+		local receivedControls: { StoryControls } = {}
+
+		local story = createStory<<unknown>>({
+			controls = {
+				foo = true,
+				bar = "Hello, World!",
+			},
+			story = function(storyProps: types.StoryProps)
+				table.insert(receivedControls, storyProps.controls)
+				return nil
+			end,
+		})
+
+		act(function()
+			root:render(asNode(React.createElement(StoryContainer, {
+				story = story,
+				controls = {
+					foo = false,
+					bar = "Initial override",
+				} :: StoryControls,
+			})))
+		end)
+
+		expect(#receivedControls).toBe(1)
+		expect(receivedControls[1]).toEqual({
+			foo = false,
+			bar = "Initial override",
+		})
+	end)
+
 	test("controls get overlaid on the ControlsSchema", function()
 		local storyProps: types.StoryProps
 

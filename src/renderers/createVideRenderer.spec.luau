@@ -3,7 +3,7 @@ local Vide = require("@pkg/Vide")
 
 local ControlTypes = require("@root/controls/ControlTypes")
 local createStory = require("@root/test-utils/createStory")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local beforeEach = JestGlobals.beforeEach
@@ -52,7 +52,7 @@ describe("Vide", function()
 	test("render a Vide component", function()
 		local story = createVideStory(TextStory)
 
-		render(container, story)
+		mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 		expect(container:FindFirstChildWhichIsA("TextLabel")).toBeDefined()
@@ -60,7 +60,7 @@ describe("Vide", function()
 
 	test("unmount a Vide component", function()
 		local story = createVideStory(TextStory)
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 
@@ -73,7 +73,7 @@ describe("Vide", function()
 		local story = createVideStory(ButtonStory)
 		story.controls = { isDisabled = true } :: StoryControlsSchema
 
-		render(container, story)
+		mountStory(container, story)
 
 		local element = container:FindFirstChildWhichIsA("TextButton")
 		assert(element, "no element found")
@@ -86,7 +86,7 @@ describe("Vide", function()
 		local story = createVideStory(ButtonStory)
 		story.controls = { isDisabled = true } :: StoryControlsSchema
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 
@@ -123,7 +123,7 @@ describe("Vide", function()
 			})
 		end)
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(cleaned).toBe(false)
 
@@ -141,7 +141,7 @@ describe("Vide", function()
 		})
 		local story = createVideStory(instance)
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 		expect(instance.Parent).toBe(container)
@@ -158,7 +158,7 @@ describe("Vide", function()
 		end)
 
 		expect(function()
-			render(container, story)
+			mountStory(container, story)
 		end).toThrow("vide story blew up")
 
 		expect(#container:GetChildren()).toBe(0)
@@ -176,7 +176,7 @@ describe("Vide", function()
 			end
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		expect(container:FindFirstChild("Mapped")).toBeDefined()
 	end)
@@ -192,7 +192,7 @@ describe("Vide", function()
 			return table.clone(storyDefinition :: LoadedStory<unknown>)
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(applications).toBe(1)
 
@@ -223,7 +223,7 @@ describe("Vide", function()
 			return mapped
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		local label = container:FindFirstChildWhichIsA("TextLabel")
 		assert(label, "no TextLabel found")

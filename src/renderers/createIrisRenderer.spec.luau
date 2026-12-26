@@ -3,7 +3,7 @@ local JestGlobals = require("@pkg/JestGlobals")
 
 local ControlTypes = require("@root/controls/ControlTypes")
 local createStory = require("@root/test-utils/createStory")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 local waitFor = require("@root/test-utils/waitFor")
 
@@ -47,7 +47,7 @@ test("render an Iris component", function()
 		Iris.End()
 	end)
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	-- Iris renders on its next cycle, so wait a frame before asserting.
 	task.wait()
@@ -72,7 +72,7 @@ test("unmount an Iris component", function()
 		Iris.End()
 	end)
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	task.wait()
 
@@ -90,7 +90,7 @@ test("a story can mount after a previous story unmounted", function()
 		Iris.End()
 	end)
 
-	local firstLifecycle = render(container, firstStory)
+	local firstLifecycle = mountStory(container, firstStory)
 
 	task.wait()
 
@@ -105,7 +105,7 @@ test("a story can mount after a previous story unmounted", function()
 		Iris.End()
 	end)
 
-	local secondLifecycle = render(secondContainer, secondStory)
+	local secondLifecycle = mountStory(secondContainer, secondStory)
 
 	task.wait()
 
@@ -145,7 +145,7 @@ test("mapStory middleware wraps the story", function()
 		end
 	end
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	local wrapper = container:FindFirstChildWhichIsA("Frame")
 	assert(wrapper, "no wrapper Frame was created")
@@ -182,7 +182,7 @@ test("mapStory continues to wrap the story on updates", function()
 		end
 	end
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	local wrapper = container:FindFirstChildWhichIsA("Frame")
 	assert(wrapper, "no wrapper Frame was created")
@@ -220,7 +220,7 @@ test("update passes new controls to the story", function()
 		value = "initial",
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	task.wait()
 
@@ -258,7 +258,7 @@ test("mapDefinition is applied exactly once, at mount", function()
 		return table.clone(storyDefinition :: LoadedStory<unknown>)
 	end
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	task.wait()
 
@@ -298,7 +298,7 @@ test("mapDefinition can replace the story's component", function()
 		return mapped
 	end
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	local wrapper = container:FindFirstChildWhichIsA("Frame")
 	assert(wrapper, "no wrapper Frame was created")

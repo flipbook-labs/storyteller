@@ -1,11 +1,11 @@
 local JestGlobals = require("@pkg/JestGlobals")
 
 local ControlTypes = require("@root/controls/ControlTypes")
-local findStoryModulesForStorybook = require("@root/findStoryModulesForStorybook")
+local findStoryModules = require("@root/findStoryModules")
 local findStorybookModules = require("@root/findStorybookModules")
-local loadStoriesFromModule = require("@root/loadStoriesFromModule")
+local loadStories = require("@root/loadStories")
 local loadStorybookModule = require("@root/loadStorybookModule")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local beforeEach = JestGlobals.beforeEach
@@ -36,7 +36,7 @@ end)
 
 describeEach(storybookModules)("e2e %s", function(storybookModule)
 	local storybook = loadStorybookModule(storybookModule)
-	local storyModules = findStoryModulesForStorybook(storybook)
+	local storyModules = findStoryModules(storybook)
 	local container: Folder
 
 	beforeEach(function()
@@ -67,7 +67,7 @@ describeEach(storybookModules)("e2e %s", function(storybookModule)
 		assert(#storyModules >= 2, "storybook must have at least 2 stories")
 
 		for _, storyModule in storyModules do
-			for _, story in loadStoriesFromModule(storyModule, storybook) do
+			for _, story in loadStories(storyModule, storybook) do
 				numStories += 1
 				if story.controls then
 					numStoriesWithControls += 1
@@ -81,23 +81,23 @@ describeEach(storybookModules)("e2e %s", function(storybookModule)
 
 	describeEach(storyModules)("%s", function(storyModule)
 		test("basic mount/unmount lifecycle", function()
-			for _, story in loadStoriesFromModule(storyModule, storybook) do
-				local lifecycle = render(container, story)
+			for _, story in loadStories(storyModule, storybook) do
+				local mounted = mountStory(container, story)
 
 				afterRender(story)
 
 				expect(#container:GetChildren()).toBe(1)
 
-				lifecycle.unmount()
+				mounted.unmount()
 
 				expect(#container:GetChildren()).toBe(0)
 			end
 		end)
 
 		test("rerenders on control changes", function()
-			for _, story in loadStoriesFromModule(storyModule, storybook) do
+			for _, story in loadStories(storyModule, storybook) do
 				if story.controls then
-					local lifecycle = render(container, story)
+					local mounted = mountStory(container, story)
 
 					afterRender(story)
 
@@ -111,7 +111,7 @@ describeEach(storybookModules)("e2e %s", function(storybookModule)
 					local controls: StoryControls = {
 						isDisabled = true,
 					}
-					lifecycle.update(controls)
+					mounted.update(controls)
 
 					afterRender(story)
 
@@ -121,7 +121,7 @@ describeEach(storybookModules)("e2e %s", function(storybookModule)
 					assert(button, "after updating, the story no longer has a TextButton")
 					expect(button.Text).toBe("Disabled")
 
-					lifecycle.unmount()
+					mounted.unmount()
 
 					expect(#container:GetChildren()).toBe(0)
 				end

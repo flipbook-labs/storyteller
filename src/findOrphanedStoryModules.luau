@@ -1,6 +1,6 @@
 local Sift = require("@pkg/Sift")
 
-local findStoryModules = require("@root/findStoryModules")
+local findStoryModulesUnder = require("@root/findStoryModulesUnder")
 local types = require("@root/types")
 
 --[=[
@@ -15,7 +15,7 @@ local types = require("@root/types")
 	@within Storyteller
 ]=]
 local function findOrphanedStoryModules(parent: Instance, storybooks: { types.LoadedStorybook }): { ModuleScript }
-	local storyModules = findStoryModules(parent)
+	local storyModules = findStoryModulesUnder(parent)
 
 	local initialRoots: { Instance } = {}
 	local storyRoots = Sift.Array.reduce(
