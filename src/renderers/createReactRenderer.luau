@@ -11,7 +11,7 @@ type ReactRoot = {
 	unmount: (self: ReactRoot) -> (),
 }
 
-type Packages = {
+export type Packages = {
 	React: {
 		createElement: (component: unknown, props: unknown?, ...unknown) -> unknown,
 	},

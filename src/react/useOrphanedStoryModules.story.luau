@@ -10,6 +10,10 @@ local function createNextOrder()
 	end
 end
 
+local function createTextLabel(props: { [string]: unknown }): React.ReactNode
+	return (React.createElement("TextLabel", props) :: unknown) :: React.ReactNode
+end
+
 return {
 	story = function()
 		local renderCount = React.useRef(0)
@@ -18,9 +22,9 @@ return {
 		local getNextOrder = createNextOrder()
 		local orphanedStoryModules = useOrphanedStoryModules()
 
-		local children: { [string]: React.Node } = {}
+		local children: { [string]: React.ReactNode } = {}
 
-		children.RenderCount = React.createElement("TextLabel", {
+		children.RenderCount = createTextLabel({
 			Text = `Renders: {renderCount.current}`,
 
 			Size = UDim2.fromScale(1, 0),
@@ -34,7 +38,7 @@ return {
 			LayoutOrder = getNextOrder(),
 		})
 
-		children.Header = React.createElement("TextLabel", {
+		children.Header = createTextLabel({
 			Text = "Orphaned Stories",
 
 			Size = UDim2.fromScale(1, 0),
@@ -49,7 +53,7 @@ return {
 		})
 
 		for _, orphanedStoryModule in orphanedStoryModules do
-			children[orphanedStoryModule.Name] = React.createElement("TextLabel", {
+			children[orphanedStoryModule.Name] = createTextLabel({
 				Text = orphanedStoryModule.Name,
 
 				Size = UDim2.fromScale(1, 0),

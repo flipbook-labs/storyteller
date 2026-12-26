@@ -25,7 +25,7 @@ storyteller = {
 
 ## Use
 
-Find a storybook, load one of its stories, and render it into any Instance:
+Find a storybook, load one of its stories, and mount it into any Instance:
 
 ```luau
 local Storyteller = require("@pkg/Storyteller")
@@ -33,15 +33,15 @@ local Storyteller = require("@pkg/Storyteller")
 local storybookModule = Storyteller.findStorybookModules(game)[1]
 local storybook = Storyteller.loadStorybookModule(storybookModule)
 
-local storyModule = Storyteller.findStoryModulesForStorybook(storybook)[1]
-local story = Storyteller.loadStoryModule(storyModule, storybook)
+local storyModule = Storyteller.findStoryModules(storybook)[1]
+local story = Storyteller.loadStories(storyModule, storybook)[1]
 
 local container = Instance.new("ScreenGui")
 container.Parent = game:GetService("StarterGui")
-local lifecycle = Storyteller.render(container, story)
+local mounted = Storyteller.mountStory(container, story)
 
 -- When the story closes:
-lifecycle.unmount()
+mounted.unmount()
 ```
 
 The load functions throw when a module fails to load, so wrap them in `pcall` in real code. Storybook apps built with React can use `StorytellerProvider`, `useStorybooks`, `useStory`, and `StoryContainer` instead. See the [API reference](https://flipbook-labs.github.io/storyteller/api/Storyteller) for every function.

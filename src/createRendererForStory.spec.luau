@@ -35,24 +35,24 @@ beforeEach(function()
 	mockCreateIrisRenderer.mockReturnValue(IRIS_RENDERER)
 	mockCreateManualRenderer.mockReturnValue(MANUAL_RENDERER)
 
-	local renderers = script.Parent.renderers
+	local renderers = (script.Parent :: Instance):FindFirstChild("renderers") :: Folder
 
-	jest.mock(renderers.createRoactRenderer, function()
+	jest.mock(renderers:FindFirstChild("createRoactRenderer") :: ModuleScript, function()
 		return mockCreateRoactRenderer
 	end)
-	jest.mock(renderers.createReactRenderer, function()
+	jest.mock(renderers:FindFirstChild("createReactRenderer") :: ModuleScript, function()
 		return mockCreateReactRenderer
 	end)
-	jest.mock(renderers.createFusionRenderer, function()
+	jest.mock(renderers:FindFirstChild("createFusionRenderer") :: ModuleScript, function()
 		return mockCreateFusionRenderer
 	end)
-	jest.mock(renderers.createVideRenderer, function()
+	jest.mock(renderers:FindFirstChild("createVideRenderer") :: ModuleScript, function()
 		return mockCreateVideRenderer
 	end)
-	jest.mock(renderers.createIrisRenderer, function()
+	jest.mock(renderers:FindFirstChild("createIrisRenderer") :: ModuleScript, function()
 		return mockCreateIrisRenderer
 	end)
-	jest.mock(renderers.createManualRenderer, function()
+	jest.mock(renderers:FindFirstChild("createManualRenderer") :: ModuleScript, function()
 		return mockCreateManualRenderer
 	end)
 
@@ -64,7 +64,7 @@ afterEach(function()
 end)
 
 local function createStoryWithPackages(packages: types.StoryPackages?): LoadedStory<unknown>
-	return createStory({
+	return createStory<<unknown>>({
 		story = function() end,
 		packages = packages,
 	})

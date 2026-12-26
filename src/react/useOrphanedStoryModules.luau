@@ -55,18 +55,21 @@ local useSignalState = ReactCharm.useSignalState
 	return OrphanList
 	```
 
+	@deprecated v1.20.0 -- Use `getOrphanedStoryModules` with `ReactCharm.useSignalState` instead.
 	@tag React
 	@tag Story
 	@within Storyteller
 ]=]
+@deprecated
 local function useOrphanedStoryModules(parent: Instance?): { ModuleScript }
 	local storytellerStore = useStorytellerStore()
 	local orphanedStoryModules = useSignalState(storytellerStore.getOrphanedStoryModules)
 
 	return useMemo(function()
 		if parent then
-			return Sift.List.filter(orphanedStoryModules, function(orphanedStoryModule)
-				return orphanedStoryModule:IsDescendantOf(parent)
+			local root = parent
+			return Sift.List.filter(orphanedStoryModules, function(orphanedStoryModule: ModuleScript)
+				return orphanedStoryModule:IsDescendantOf(root)
 			end)
 		end
 
