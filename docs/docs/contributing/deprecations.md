@@ -23,13 +23,13 @@ Mark deprecated functions with both Luau's `@deprecated` attribute and a Moonwav
 
 ```luau
 --[=[
-	Loads the first Story from a Story module.
+	Validates a given [Instance] is a Storybook module.
 
-	@deprecated v1.20.0 -- Use `loadStories(...)[1]` instead.
+	@deprecated v1.20.0 -- Use `findStorybookModules` instead.
 	@within Storyteller
 ]=]
 @deprecated
-local function loadStoryModule(storyModule: ModuleScript, storybook: LoadedStorybook)
+local function isStorybookModule(instance: Instance): boolean
 	-- ...
 end
 ```
@@ -44,9 +44,9 @@ Luau's `@deprecated` attribute applies only to functions. For deprecated exporte
 
 ```luau
 --[[
-	@deprecated v1.20.0 -- Use `MountedStory` instead.
+	@deprecated v1.20.0 -- Internal type slated for removal in 2.0. No public export accepts it.
 ]]
-export type RenderLifecycle = MountedStory
+export type StoryRenderer<T> = types.StoryRenderer<T>
 ```
 
 ### Keeping Storyteller warning-free
