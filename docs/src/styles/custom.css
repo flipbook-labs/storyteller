@@ -1,15 +1,32 @@
 /* Storyteller Starlight theme refinements and API reference layout styles */
 
 :root {
-  --sl-accent-low: #2e1065;
-  --sl-accent: #8b5cf6;
-  --sl-accent-high: #ddd6fe;
+  --sl-content-width: 54rem;
+  --sl-color-accent-low: #2e1065;
+  --sl-color-accent: #8b5cf6;
+  --sl-color-accent-high: #ddd6fe;
 }
 
 :root[data-theme="light"] {
-  --sl-accent-low: #ede9fe;
-  --sl-accent: #7c3aed;
-  --sl-accent-high: #4c1d95;
+  --sl-color-accent-low: #ede9fe;
+  --sl-color-accent: #7c3aed;
+  --sl-color-accent-high: #4c1d95;
+}
+
+.sl-markdown-content table:not(:where(.not-content *)) {
+  width: 100%;
+}
+
+.sl-markdown-content :is(th, td):first-child:not(:where(.not-content *)),
+.sl-markdown-content :is(th, td):nth-child(2):not(:last-child):not(:where(.not-content *)) {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
+}
+
+.sl-markdown-content :is(th, td) code:not(:where(.not-content *)) {
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .card-grid {
@@ -274,6 +291,12 @@
   text-transform: uppercase;
   letter-spacing: 0.04em;
   color: var(--sl-color-gray-3);
+}
+
+.api-subtable td:first-child {
+  white-space: nowrap;
+  overflow-wrap: normal;
+  word-break: normal;
 }
 
 .api-type-code {
