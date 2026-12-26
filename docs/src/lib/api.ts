@@ -117,9 +117,12 @@ export interface CategoryGroup {
   exports: ValueExport[];
 }
 
+export type AsideVariant = "note" | "tip" | "caution" | "danger";
+
 export type DocSegment =
   | { kind: "markdown"; html: string }
-  | { kind: "code"; code: string; lang: string; title?: string };
+  | { kind: "code"; code: string; lang: string; title?: string }
+  | { kind: "aside"; variant: AsideVariant; title?: string; html: string };
 
 export const api: ApiSurface = rawApi as unknown as ApiSurface;
 
@@ -531,6 +534,47 @@ function rewriteDocLinks(markdown: string): string {
   );
 }
 
+const ASIDE_KIND_MAP: Record<string, AsideVariant> = {
+  note: "note",
+  info: "note",
+  tip: "tip",
+  caution: "caution",
+  warning: "caution",
+  danger: "danger",
+};
+
+function splitProseAndAsides(markdown: string): DocSegment[] {
+  const segments: DocSegment[] = [];
+  const asideRegex = /^:::(note|info|tip|caution|warning|danger)(?:\[([^\]]+)\]|[ \t]+([^\n]+))?[ \t]*\n([\s\S]*?)\n:::[ \t]*$/gm;
+  let lastIndex = 0;
+
+  for (const match of markdown.matchAll(asideRegex)) {
+    const start = match.index ?? 0;
+    const before = markdown.slice(lastIndex, start).trim();
+    if (before) {
+      const html = marked.parse(rewriteDocLinks(before), { async: false });
+      segments.push({ kind: "markdown", html });
+    }
+
+    const rawKind = match[1].toLowerCase();
+    const variant = ASIDE_KIND_MAP[rawKind] ?? "note";
+    const title = (match[2] ?? match[3])?.trim() || undefined;
+    const body = match[4].trim();
+    const html = marked.parse(rewriteDocLinks(body), { async: false });
+    segments.push({ kind: "aside", variant, title, html });
+
+    lastIndex = start + match[0].length;
+  }
+
+  const tail = markdown.slice(lastIndex).trim();
+  if (tail) {
+    const html = marked.parse(rewriteDocLinks(tail), { async: false });
+    segments.push({ kind: "markdown", html });
+  }
+
+  return segments;
+}
+
 export function splitDocComment(markdown: string): DocSegment[] {
   const segments: DocSegment[] = [];
   const fenceRegex = /```([a-zA-Z0-9_-]*)(?:[ \t]+title="([^"]+)")?[ \t]*\n([\s\S]*?)```/g;
@@ -540,8 +584,7 @@ export function splitDocComment(markdown: string): DocSegment[] {
     const start = match.index ?? 0;
     const prose = markdown.slice(lastIndex, start).trim();
     if (prose) {
-      const rendered = marked.parse(rewriteDocLinks(prose), { async: false });
-      segments.push({ kind: "markdown", html: rendered });
+      segments.push(...splitProseAndAsides(prose));
     }
 
     const rawLang = match[1] || "text";
@@ -555,8 +598,7 @@ export function splitDocComment(markdown: string): DocSegment[] {
 
   const tail = markdown.slice(lastIndex).trim();
   if (tail) {
-    const rendered = marked.parse(rewriteDocLinks(tail), { async: false });
-    segments.push({ kind: "markdown", html: rendered });
+    segments.push(...splitProseAndAsides(tail));
   }
 
   return segments;
