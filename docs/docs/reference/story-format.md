@@ -160,7 +160,7 @@ Module-level `summary`, `controls`, `packages`, `props`, and `journeys` values b
 
 Each Story should declare a stable `id`. When it is omitted, Storyteller uses the Story name, the dictionary key, or the array position. Duplicate IDs and modules that define both `story` and `stories` are rejected.
 
-Use [`loadStoriesFromModule`](/api/Storyteller#loadStoriesFromModule) to load every Story. [`loadStoryModule`](/api/Storyteller#loadStoryModule) continues to return the first Story.
+Use [`loadStories`](/api/Storyteller#loadStories) to load every Story. [`loadStoryModule`](/api/Storyteller#loadStoryModule) continues to return the first Story.
 
 ## StoryProps
 

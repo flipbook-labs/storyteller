@@ -1,9 +1,9 @@
 local Charm = require("@pkg/Charm")
 local JestGlobals = require("@pkg/JestGlobals")
 
-local loadStoriesFromModule = require("./loadStoriesFromModule")
+local loadStories = require("./loadStories")
 local loadStoryModule = require("./loadStoryModule")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local describe = JestGlobals.describe
@@ -102,7 +102,7 @@ test("handle Hoarcekat stories", function()
 	expect(story.name).toBe("Foo")
 
 	local container = Instance.new("Folder")
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 	expect(container:FindFirstChildWhichIsA("TextLabel")).toBeDefined()
 
 	lifecycle.unmount()
@@ -311,7 +311,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(#stories).toBe(2)
 		expect(stories[1]).toMatchObject({
@@ -348,7 +348,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(stories[1]).toMatchObject({
 			id = "apple",
@@ -391,7 +391,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow('Story id "duplicate" is duplicated')
 	end)
 
@@ -406,7 +406,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow('Two Stories named "Duplicate" collide. Rename one Story or give them distinct `id` values.')
 	end)
 
@@ -420,7 +420,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 		expect(stories[1]).toMatchObject({ id = "first", name = "Shared" })
 		expect(stories[2]).toMatchObject({ id = "second", name = "Shared" })
 	end)
@@ -436,7 +436,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow("both `story` and `stories`")
 	end)
 
@@ -448,7 +448,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow("at least one story")
 	end)
 
@@ -462,7 +462,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow('Story "Missing" is malformed')
 	end)
 
@@ -476,7 +476,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(#stories).toBe(2)
 		expect(stories[1]).toMatchObject({
@@ -514,7 +514,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(stories[1].controls).toEqual({
 			isDisabled = false,
@@ -555,7 +555,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, storybook)
+		local stories = loadStories(storyModule, storybook)
 
 		expect(stories[1].packages).toEqual({
 			Shared = { fromModule = true },
@@ -570,7 +570,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local plainStories = loadStoriesFromModule(plainModule, storybook)
+		local plainStories = loadStories(plainModule, storybook)
 
 		expect(plainStories[1].packages).toEqual({
 			React = { fromStorybook = true },
@@ -587,7 +587,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow("Story at index 1 is malformed")
 	end)
 
@@ -602,7 +602,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow("`stories` must be an array or a dictionary with string keys")
 	end)
 end)
@@ -635,7 +635,7 @@ describe("legacy passthrough", function()
 				}
 			]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(stories[1]).toMatchObject({ groupField = "group", entryField = "entry" })
 		expect(stories[1]).never.toHaveProperty("stories")
@@ -663,7 +663,7 @@ describe("storybook middleware", function()
 
 		local story = loadStoryModule(storyModule, mockPlainStorybook)
 		local container = Instance.new("Folder")
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(receivedStory).toMatchObject({ summary = "From the source" })
 		expect(container:FindFirstChildWhichIsA("TextLabel")).toBeDefined()
@@ -696,7 +696,7 @@ describe("storybook middleware", function()
 
 		local story = loadStoryModule(storyModule, mockPlainStorybook)
 		local container = Instance.new("Folder")
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(receivedStory).toBe(story.story)
 		expect(container:FindFirstChild("Wrapper")).toBeDefined()
@@ -833,7 +833,7 @@ describe("journeys", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		local firstJourneys = stories[1].journeys :: { [string]: () -> string }
 		local secondJourneys = stories[2].journeys :: { [string]: () -> string }
@@ -877,7 +877,7 @@ describe("journeys", function()
 			}
 		]])
 		expect(function()
-			loadStoriesFromModule(badGroup, mockPlainStorybook)
+			loadStories(badGroup, mockPlainStorybook)
 		end).toThrow(`"journeys" must be a dictionary with string keys, got number`)
 
 		local badEntry = createMockStoryModule([[
@@ -892,7 +892,7 @@ describe("journeys", function()
 			}
 		]])
 		expect(function()
-			loadStoriesFromModule(badEntry, mockPlainStorybook)
+			loadStories(badEntry, mockPlainStorybook)
 		end).toThrow(`"journeys" keys must be string, got number`)
 	end)
 end)
@@ -972,7 +972,7 @@ describe("readable validation errors", function()
 	local function loadExpectingError(source: string): string
 		local storyModule = createMockStoryModule(source)
 		local ok, err = pcall(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end)
 
 		expect(ok).toBe(false)

@@ -3,10 +3,10 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local JestGlobals = require("@pkg/JestGlobals")
 
 local ControlTypes = require("@root/controls/ControlTypes")
-local findStoryModulesForStorybook = require("@root/findStoryModulesForStorybook")
+local findStoryModules = require("@root/findStoryModules")
 local loadStoryModule = require("@root/loadStoryModule")
 local loadStorybookModule = require("@root/loadStorybookModule")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local beforeEach = JestGlobals.beforeEach
@@ -165,7 +165,7 @@ local CLEANUP_ATTRIBUTE = "UILabsFixtureCleanup"
 local storybook = loadStorybookModule((script.Parent :: Instance):FindFirstChild("UILabs.storybook") :: ModuleScript)
 
 local storyModulesByName: { [string]: ModuleScript } = {}
-for _, storyModule in findStoryModulesForStorybook(storybook) do
+for _, storyModule in findStoryModules(storybook) do
 	storyModulesByName[storyModule.Name:gsub("%.story$", "")] = storyModule
 end
 
@@ -192,7 +192,7 @@ end
 local function runCase(storyModule: ModuleScript, case: Case)
 	local story = loadStoryModule(storyModule, storybook)
 	local container = Instance.new("Folder")
-	local lifecycle = render(container, story)
+	local mounted = mountStory(container, story)
 
 	-- The story unmounts even when an expectation fails, so a story that keeps
 	-- rendering every frame stops before the next test.
@@ -201,13 +201,13 @@ local function runCase(storyModule: ModuleScript, case: Case)
 		expect(getRenderedText(container)).toBe(case.text)
 
 		if case.update then
-			lifecycle.update(case.update.controls)
+			mounted.update(case.update.controls)
 			waitForRender(story)
 			expect(getRenderedText(container)).toBe(case.update.text)
 		end
 	end)
 
-	lifecycle.unmount()
+	mounted.unmount()
 
 	if not success then
 		error(err, 0)
