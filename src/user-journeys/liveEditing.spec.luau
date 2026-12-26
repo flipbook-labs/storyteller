@@ -37,7 +37,7 @@ type StoryRequest = types.StoryRequest
 
 -- Storyteller can wait for edits to stop before it reloads a story, so a
 -- reload can take longer than `waitFor`'s default of one second.
-local WAIT_OPTIONS = { timeout = 3 }
+local WAIT_OPTIONS: waitFor.Options = { timeout = 3 }
 
 -- How far apart keystrokes land when a test types into a module.
 local KEYSTROKE_INTERVAL_SECONDS = 0.02
@@ -206,7 +206,8 @@ describe("Studio's script editor", function()
 
 		-- None of these versions close the string, so none of them compile.
 		local finalName = "Typed out"
-		for length = 0, #finalName do
+		local nameLength = #finalName
+		for length = 0, nameLength do
 			storyModule.Source = `return \{ name = "{finalName:sub(1, length)}`
 			task.wait(KEYSTROKE_INTERVAL_SECONDS)
 		end
@@ -243,7 +244,8 @@ describe("Studio's script editor", function()
 
 		-- None of these versions close the string, so none of them compile.
 		local finalValue = "Typed out"
-		for length = 0, #finalValue do
+		local valueLength = #finalValue
+		for length = 0, valueLength do
 			dependency.Source = `return "{finalValue:sub(1, length)}`
 			task.wait(KEYSTROKE_INTERVAL_SECONDS)
 		end

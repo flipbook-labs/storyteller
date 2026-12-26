@@ -1,7 +1,8 @@
-local Root = script:FindFirstAncestor("e2e")
+local Root = assert(script:FindFirstAncestor("e2e"), "expected e2e ancestor")
+local stories = assert(Root:FindFirstChild("stories"), "expected stories folder")
 
 return {
 	storyRoots = {
-		Root.stories.manual,
+		stories:FindFirstChild("manual"),
 	},
 }

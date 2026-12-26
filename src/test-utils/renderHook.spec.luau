@@ -29,12 +29,14 @@ end)
 test("can supply a wrapper element", function()
 	local context = React.createContext({})
 
-	local function Provider(props): React.Node
-		return React.createElement(context.Provider, {
-			value = {
-				isWrapped = true,
-			},
-		}, props.children)
+	local function Provider(props: { children: React.ReactNode }, _context: unknown): React.ReactNode
+		return (
+			React.createElement(context.Provider, {
+				value = {
+					isWrapped = true,
+				},
+			}, props.children) :: unknown
+		) :: React.ReactNode
 	end
 
 	local getHookResult = renderHook(function()

@@ -28,12 +28,12 @@ local function useStories(
 	end, { module, storytellerStore, storybook } :: { unknown })
 
 	if not record then
-		return nil
+		return nil, nil
 	end
 	if record.status == "Unavailable" then
 		return nil, record.problem
 	end
-	return record.stories
+	return record.stories, nil
 end
 
 return useStories

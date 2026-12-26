@@ -6,7 +6,7 @@ local types = require("./types")
 type StoryControl = ControlTypes.StoryControl
 type StoryControls = ControlTypes.StoryControls
 type StoryControlsSchema = ControlTypes.StoryControlsSchema
-type ListBasedStoryControl = ControlTypes.ListBasedStoryControl
+type SelectControl = ControlTypes.SelectControl
 type StoryControlValue = ControlTypes.StoryControlValue
 
 type ControlType = ControlType.ControlType
@@ -29,7 +29,7 @@ local function migrateStorytellerControlsSchema(schema: LegacyStoryControlsSchem
 				end
 			end
 
-			local migratedControl: ListBasedStoryControl = {
+			local migratedControl: SelectControl = {
 				type = ControlType.Select,
 				items = items,
 				default = items[1],
