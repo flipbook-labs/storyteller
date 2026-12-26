@@ -43,6 +43,49 @@ local function normalizeRoots(root: Instance?, roots: { Instance }?): { Instance
 	return {}
 end
 
+local function isAncestorOf(ancestor: Instance, descendant: Instance): boolean
+	if typeof(ancestor) == "Instance" and typeof(descendant) == "Instance" then
+		return ancestor:IsAncestorOf(descendant)
+	end
+
+	local customCheck = ((ancestor :: unknown) :: {
+		IsAncestorOf: ((self: Instance, other: Instance) -> boolean)?,
+	}).IsAncestorOf
+	if customCheck then
+		return customCheck(ancestor, descendant)
+	end
+
+	return false
+end
+
+local function getScanRoots(roots: { Instance }): { Instance }
+	local unique: { Instance } = {}
+	local seenRoots: { [Instance]: true } = {}
+	for _, root in roots do
+		if not seenRoots[root] then
+			seenRoots[root] = true
+			table.insert(unique, root)
+		end
+	end
+
+	local scanRoots: { Instance } = {}
+	for _, candidate in unique do
+		local isCoveredByAncestor = false
+		for _, other in unique do
+			if other ~= candidate and isAncestorOf(other, candidate) then
+				isCoveredByAncestor = true
+				break
+			end
+		end
+
+		if not isCoveredByAncestor then
+			table.insert(scanRoots, candidate)
+		end
+	end
+
+	return scanRoots
+end
+
 local function query(options: QueryOptions): QueryResult
 	local activeRoots = normalizeRoots(options.root, options.roots)
 	local getRoots, setActiveRoots = Charm.signal<<{ Instance }>>(activeRoots)
@@ -56,7 +99,7 @@ local function query(options: QueryOptions): QueryResult
 		local matches: { Instance } = {}
 		local seen: { [Instance]: true } = {}
 
-		for _, root in activeRoots do
+		for _, root in getScanRoots(activeRoots) do
 			if root:IsA(options.selector) and not seen[root] then
 				local isMatch = if options.matcher then options.matcher(root) else true
 				if isMatch then
