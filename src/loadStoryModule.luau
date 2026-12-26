@@ -22,10 +22,12 @@ type ModuleLoader = ModuleLoader.ModuleLoader
 	returned function and  wraps it in a Story, making the `story` field the
 	function body.
 
+	@deprecated v1.20.0 -- Use `loadStories(...)[1]` instead.
 	@tag Story
 	@tag Module Loading
 	@within Storyteller
 ]=]
+@deprecated
 local function loadStoryModule<T>(
 	storyModule: ModuleScript,
 	storybook: LoadedStorybook,

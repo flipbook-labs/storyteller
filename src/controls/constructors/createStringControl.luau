@@ -1,5 +1,6 @@
 local ControlType = require("@root/controls/enums/ControlType")
 local ControlTypes = require("@root/controls/ControlTypes")
+local assertControl = require("@root/controls/validation/assertControl")
 
 type StringControl = ControlTypes.StringControl
 
@@ -9,7 +10,7 @@ local function createStringControl(default: string?): StringControl
 		default = default,
 	}
 
-	ControlTypes.StringControl:assert(control)
+	assertControl(ControlType.String, control)
 
 	return control
 end

@@ -5,7 +5,7 @@ type StoryControl = ControlTypes.StoryControl
 type StoryControlValue = ControlTypes.StoryControlValue
 type InputStoryControlValue = ControlTypes.InputStoryControlValue
 type NumberBasedStoryControl = ControlTypes.NumberBasedStoryControl
-type ListBasedStoryControl = ControlTypes.ListBasedStoryControl
+type SelectControl = ControlTypes.SelectControl
 
 local function transformControlValue(
 	controlSchema: StoryControl,
@@ -33,9 +33,9 @@ local function transformControlValue(
 		end
 
 		if controlSchema.type == ControlType.Select then
-			local items = rawget(controlSchema, "items")
-			if items then
-				return items[1]
+			local selectControl = controlSchema :: SelectControl
+			if selectControl.items then
+				return selectControl.items[1]
 			end
 		end
 	end

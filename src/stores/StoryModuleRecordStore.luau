@@ -125,11 +125,12 @@ end)
 -- `FindScriptDocument`. Nobody types in the script editor during a playtest,
 -- so a failed call counts as not open.
 local function isOpenInScriptEditor(module: Instance): boolean
-	if not ScriptEditorService then
+	local service = ScriptEditorService
+	if not service then
 		return false
 	end
 	local ok, document = pcall(function()
-		return ScriptEditorService:FindScriptDocument(module :: LuaSourceContainer)
+		return service:FindScriptDocument(module :: LuaSourceContainer)
 	end)
 	return ok and typeof(document) == "Instance"
 end
@@ -166,8 +167,29 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 	local processPendingRequests: () -> ()
 	local queueRequest: (entry: RequestEntry, priority: StoryModuleRequestPriority, invalidate: boolean) -> ()
 	local invalidateRequest: (entry: RequestEntry, priority: StoryModuleRequestPriority) -> ()
-	local scheduleReload: (entry: RequestEntry, changedModule: Instance) -> ()
 	local cleanupRequestEntry: (entry: RequestEntry) -> ()
+
+	local function reloadPriority(entry: RequestEntry): StoryModuleRequestPriority
+		return if entry.interactiveRefCount > 0
+			then StoryModuleRequestPriority.Interactive
+			else StoryModuleRequestPriority.Background
+	end
+
+	local function scheduleReload(entry: RequestEntry, changedModule: Instance)
+		if not isOpen(changedModule) then
+			invalidateRequest(entry, reloadPriority(entry))
+			return
+		end
+
+		if entry.reloadTimer then
+			task.cancel(entry.reloadTimer)
+		end
+
+		entry.reloadTimer = task.delay(RELOAD_QUIET_PERIOD_SECONDS, function()
+			entry.reloadTimer = nil
+			invalidateRequest(entry, reloadPriority(entry))
+		end)
+	end
 
 	local function getRecord(request: StoryRequest): StoryModuleRecord?
 		local recordsForStorybook = getRecords()[request.storybook.source]
@@ -544,28 +566,6 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		queueRequest(entry, priority, true)
 	end
 
-	local function reloadPriority(entry: RequestEntry): StoryModuleRequestPriority
-		return if entry.interactiveRefCount > 0
-			then StoryModuleRequestPriority.Interactive
-			else StoryModuleRequestPriority.Background
-	end
-
-	scheduleReload = function(entry: RequestEntry, changedModule: Instance)
-		if not isOpen(changedModule) then
-			invalidateRequest(entry, reloadPriority(entry))
-			return
-		end
-
-		if entry.reloadTimer then
-			task.cancel(entry.reloadTimer)
-		end
-
-		entry.reloadTimer = task.delay(RELOAD_QUIET_PERIOD_SECONDS, function()
-			entry.reloadTimer = nil
-			invalidateRequest(entry, reloadPriority(entry))
-		end)
-	end
-
 	local function request(priority: StoryModuleRequestPriority, storyRequest: StoryRequest): CleanupFn
 		if isDestroyed then
 			return function() end
@@ -581,7 +581,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				hasStorybookChanged = true
 			end
 		else
-			entry = {
+			local newEntry: RequestEntry = {
 				request = storyRequest,
 				refCount = 0,
 				interactiveRefCount = 0,
@@ -596,6 +596,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				sourceConnection = nil,
 				destroyingConnection = nil,
 			}
+			entry = newEntry
 			local loaderEntry = ensureLoaderEntry(storyRequest.storybook.source)
 			loaderEntry.requests[storyRequest.storyModule] = entry
 			-- Source-specific signals require PluginOrOpenCloud in embedded clients.

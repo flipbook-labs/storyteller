@@ -1,9 +1,9 @@
 local Charm = require("@pkg/Charm")
 local JestGlobals = require("@pkg/JestGlobals")
 
-local loadStoriesFromModule = require("./loadStoriesFromModule")
+local loadStories = require("./loadStories")
 local loadStoryModule = require("./loadStoryModule")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local describe = JestGlobals.describe
@@ -102,7 +102,7 @@ test("handle Hoarcekat stories", function()
 	expect(story.name).toBe("Foo")
 
 	local container = Instance.new("Folder")
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 	expect(container:FindFirstChildWhichIsA("TextLabel")).toBeDefined()
 
 	lifecycle.unmount()
@@ -311,7 +311,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(#stories).toBe(2)
 		expect(stories[1]).toMatchObject({
@@ -348,7 +348,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(stories[1]).toMatchObject({
 			id = "apple",
@@ -391,7 +391,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow('Story id "duplicate" is duplicated')
 	end)
 
@@ -406,7 +406,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow('Two Stories named "Duplicate" collide. Rename one Story or give them distinct `id` values.')
 	end)
 
@@ -420,7 +420,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 		expect(stories[1]).toMatchObject({ id = "first", name = "Shared" })
 		expect(stories[2]).toMatchObject({ id = "second", name = "Shared" })
 	end)
@@ -436,7 +436,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow("both `story` and `stories`")
 	end)
 
@@ -448,7 +448,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow("at least one story")
 	end)
 
@@ -462,7 +462,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow('Story "Missing" is malformed')
 	end)
 
@@ -476,7 +476,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(#stories).toBe(2)
 		expect(stories[1]).toMatchObject({
@@ -514,7 +514,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(stories[1].controls).toEqual({
 			isDisabled = false,
@@ -555,7 +555,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local stories = loadStoriesFromModule(storyModule, storybook)
+		local stories = loadStories(storyModule, storybook)
 
 		expect(stories[1].packages).toEqual({
 			Shared = { fromModule = true },
@@ -570,7 +570,7 @@ describe("multiple stories", function()
 			}
 		]])
 
-		local plainStories = loadStoriesFromModule(plainModule, storybook)
+		local plainStories = loadStories(plainModule, storybook)
 
 		expect(plainStories[1].packages).toEqual({
 			React = { fromStorybook = true },
@@ -587,7 +587,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow("Story at index 1 is malformed")
 	end)
 
@@ -602,7 +602,7 @@ describe("multiple stories", function()
 		]])
 
 		expect(function()
-			loadStoriesFromModule(storyModule, mockPlainStorybook)
+			loadStories(storyModule, mockPlainStorybook)
 		end).toThrow("`stories` must be an array or a dictionary with string keys")
 	end)
 end)
@@ -635,7 +635,7 @@ describe("legacy passthrough", function()
 				}
 			]])
 
-		local stories = loadStoriesFromModule(storyModule, mockPlainStorybook)
+		local stories = loadStories(storyModule, mockPlainStorybook)
 
 		expect(stories[1]).toMatchObject({ groupField = "group", entryField = "entry" })
 		expect(stories[1]).never.toHaveProperty("stories")
@@ -663,7 +663,7 @@ describe("storybook middleware", function()
 
 		local story = loadStoryModule(storyModule, mockPlainStorybook)
 		local container = Instance.new("Folder")
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(receivedStory).toMatchObject({ summary = "From the source" })
 		expect(container:FindFirstChildWhichIsA("TextLabel")).toBeDefined()
@@ -696,7 +696,7 @@ describe("storybook middleware", function()
 
 		local story = loadStoryModule(storyModule, mockPlainStorybook)
 		local container = Instance.new("Folder")
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(receivedStory).toBe(story.story)
 		expect(container:FindFirstChild("Wrapper")).toBeDefined()
@@ -770,6 +770,133 @@ test("rejects malformed props", function()
 	end).toThrow("Story is malformed")
 end)
 
+describe("journeys", function()
+	test("loads journeys onto a single LoadedStory", function()
+		local storyModule = createMockStoryModule([[
+			return {
+				story = function() end,
+				journeys = {
+					smoke = function() end,
+					detailed = {
+						startTime = 0.5,
+						play = function() end,
+					},
+				},
+			}
+		]])
+
+		local story = loadStoryModule(storyModule, mockPlainStorybook)
+
+		expect(story.journeys).toEqual({
+			smoke = expect.any("function"),
+			detailed = {
+				startTime = 0.5,
+				play = expect.any("function"),
+			},
+		})
+	end)
+
+	test("merges group-level journeys with per-story journeys", function()
+		local storyModule = createMockStoryModule([[
+			local sharedJourney = function()
+				return "group-shared"
+			end
+			local defaultOverride = function()
+				return "group-default"
+			end
+			local storyOverride = function()
+				return "story-override"
+			end
+			local storyOnly = function()
+				return "story-only"
+			end
+
+			return {
+				journeys = {
+					shared = sharedJourney,
+					overridden = defaultOverride,
+				},
+				stories = {
+					{
+						name = "First",
+						story = function() end,
+						journeys = {
+							overridden = storyOverride,
+							localOnly = storyOnly,
+						},
+					},
+					{
+						name = "Second",
+						story = function() end,
+					},
+				},
+			}
+		]])
+
+		local stories = loadStories(storyModule, mockPlainStorybook)
+
+		local firstJourneys = stories[1].journeys :: { [string]: () -> string }
+		local secondJourneys = stories[2].journeys :: { [string]: () -> string }
+		expect(firstJourneys.shared()).toBe("group-shared")
+		expect(firstJourneys.overridden()).toBe("story-override")
+		expect(firstJourneys.localOnly()).toBe("story-only")
+		expect(secondJourneys.shared()).toBe("group-shared")
+		expect(secondJourneys.overridden()).toBe("group-default")
+		expect(secondJourneys.localOnly).toBeNil()
+	end)
+
+	test("rejects malformed journeys on a single story", function()
+		local nonTable = createMockStoryModule([[
+			return {
+				story = function() end,
+				journeys = "not a dictionary",
+			}
+		]])
+		expect(function()
+			loadStoryModule(nonTable, mockPlainStorybook)
+		end).toThrow(`"journeys" must be a dictionary with string keys, got string`)
+
+		local arrayJourneys = createMockStoryModule([[
+			return {
+				story = function() end,
+				journeys = { function() end },
+			}
+		]])
+		expect(function()
+			loadStoryModule(arrayJourneys, mockPlainStorybook)
+		end).toThrow(`"journeys" keys must be string, got number`)
+	end)
+
+	test("rejects malformed journeys on a story group and story entry", function()
+		local badGroup = createMockStoryModule([[
+			return {
+				journeys = 123,
+				stories = {
+					{ story = function() end },
+				},
+			}
+		]])
+		expect(function()
+			loadStories(badGroup, mockPlainStorybook)
+		end).toThrow(`"journeys" must be a dictionary with string keys, got number`)
+
+		local badEntry = createMockStoryModule([[
+			return {
+				stories = {
+					{
+						name = "BadJourneys",
+						story = function() end,
+						journeys = { function() end },
+					},
+				},
+			}
+		]])
+		expect(function()
+			loadStories(badEntry, mockPlainStorybook)
+		end).toThrow(`"journeys" keys must be string, got number`)
+	end)
+end)
+
 describe("frozen Charm state (Studio behavior)", function()
 	local prevFrozen: boolean = Charm.flags.frozen
 
@@ -838,5 +965,111 @@ describe("frozen Charm state (Studio behavior)", function()
 		local React = packages.React :: { internalState: {} }
 		expect(table.isfrozen(React)).toBe(false)
 		expect(table.isfrozen(React.internalState)).toBe(false)
+	end)
+end)
+
+describe("readable validation errors", function()
+	local function loadExpectingError(source: string): string
+		local storyModule = createMockStoryModule(source)
+		local ok, err = pcall(function()
+			loadStories(storyModule, mockPlainStorybook)
+		end)
+
+		expect(ok).toBe(false)
+
+		local message = tostring(err)
+		expect(message).never.toContain("<cyclic>")
+		expect(message).never.toContain("input did not match")
+		expect(message).never.toContain("^^^")
+		return message
+	end
+
+	test("reports a concise field mismatch on a single story module", function()
+		local message = loadExpectingError([[
+			return {
+				name = false,
+				story = function() end,
+			}
+		]])
+
+		expect(message).toContain("Story is malformed")
+		expect(message).toContain(`"name" must be string, got boolean`)
+	end)
+
+	test("reports a concise mismatch when a story module returns a non-table value", function()
+		local message = loadExpectingError([[
+			return "not a story"
+		]])
+
+		expect(message).toContain("Story is malformed")
+		expect(message).toContain("expected a story table or function, got string")
+	end)
+
+	test("reports when a story module is missing both story and stories", function()
+		local message = loadExpectingError([[
+			return {
+				name = "ForgotStory",
+			}
+		]])
+
+		expect(message).toContain("Story is malformed")
+		expect(message).toContain(`missing required field "story"`)
+	end)
+
+	test("reports a concise field mismatch on a story group", function()
+		local message = loadExpectingError([[
+			return {
+				name = 123,
+				stories = {
+					{ story = function() end },
+				},
+			}
+		]])
+
+		expect(message).toContain("Story is malformed")
+		expect(message).toContain(`"name" must be string, got number`)
+	end)
+
+	test("reports a concise field mismatch on a story entry inside stories", function()
+		local missingMessage = loadExpectingError([[
+			return {
+				stories = {
+					{ name = "Missing" },
+				},
+			}
+		]])
+		expect(missingMessage).toContain(`Story "Missing" is malformed`)
+		expect(missingMessage).toContain(`missing required field "story"`)
+
+		local badPropsMessage = loadExpectingError([[
+			return {
+				stories = {
+					{
+						name = "BadProps",
+						story = function() end,
+						props = "not a dict",
+					},
+				},
+			}
+		]])
+		expect(badPropsMessage).toContain(`Story "BadProps" is malformed`)
+		expect(badPropsMessage).toContain(`"props" must be a dictionary with string keys, got string`)
+	end)
+
+	test("surfaces readable controls schema errors when loading a story", function()
+		local message = loadExpectingError([[
+			return {
+				story = function() end,
+				controls = {
+					speed = {
+						type = "Number",
+						default = "fast",
+					},
+				},
+			}
+		]])
+
+		expect(message).toContain(`control "speed" (Number)`)
+		expect(message).toContain(`"default" must be number, got string`)
 	end)
 end)

@@ -18,22 +18,36 @@ export type StorytellerProviderProps = {
 local StorytellerContext = React.createContext<<StorytellerContext?>>(nil)
 StorytellerContext.displayName = "StorytellerContext"
 
-local function StorytellerProvider(storytellerProviderProps: StorytellerProviderProps)
+local function StorytellerProvider(storytellerProviderProps: StorytellerProviderProps): React.ReactNode
 	local store = storytellerProviderProps.store or StorytellerStore.get()
 
 	local context = useMemo(function(): StorytellerContext
 		return {
 			store = store,
 		}
-	end, { store })
+	end, { store } :: { unknown })
 
 	useEffect(function()
 		return store.acquire()
-	end, { store })
+	end, { store } :: { unknown })
 
-	return React.createElement(StorytellerContext.Provider, {
-		value = context,
-	}, storytellerProviderProps.children)
+	--[[
+		`React.createElement` expects `ReactProviderType<any>`, which rejects
+		typed providers under Luau's new solver because their table fields are
+		invariant. Casting `Provider` to a two-argument function component keeps
+		`{ value = context }` type-checked. The final cast widens the returned
+		`ReactElement` to `React.ReactNode`.
+	]]
+	local provider = (StorytellerContext.Provider :: unknown) :: (
+		props: { value: StorytellerContext },
+		context: unknown
+	) -> React.ReactNode
+
+	return (
+		React.createElement(provider, {
+			value = context,
+		}, storytellerProviderProps.children) :: unknown
+	) :: React.ReactNode
 end
 
 local function useStorytellerContext(): StorytellerContext

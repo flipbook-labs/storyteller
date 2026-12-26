@@ -1,5 +1,5 @@
 local FlipbookBatteries = require("@lpm/flipbook-batteries@v0.14.0")
-local cli = require("@lpm/batteries@v1.0.1-nightly.20261115/cli")
+local cli = require("@lpm/batteries@v1.0.1-nightly.20261219/cli")
 local path = require("@std/path")
 local system = require("@std/system")
 
@@ -37,7 +37,6 @@ local function analyzeLuauSource()
 		`--defs={globalDefsPath}`,
 		"--settings=./.vscode/settings.json",
 		"--platform=standard",
-		"--flag:LuauSolverV2=true",
 		project.SCRIPTS_PATH,
 	})
 end
@@ -60,12 +59,29 @@ local function analyzeRobloxSource()
 	})
 
 	if args:has("include-build") then
-		logger.debug("including the local build in analysis")
+		logger.info("analyzing local build")
 		run("luau-lsp", {
 			"analyze",
 			`--sourcemap={project.SOURCEMAP_PATH}`,
 			`--defs={globalDefsPath}`,
 			`--ignore="**/_Index/**"`,
+			project.BUILD_PATH,
+		})
+
+		--[[
+			Downstream consumers like Flipbook install the built package and still
+			type check with Luau's legacy solver. `luau-lsp` runs the new solver by
+			default, which can accept types the legacy solver rejects. Checking the
+			build again with `LuauSolverV2=false` catches those errors
+			(flipbook-labs/storyteller#262).
+		]]
+		logger.info("analyzing local build with legacy type solver")
+		run("luau-lsp", {
+			"analyze",
+			`--sourcemap={project.SOURCEMAP_PATH}`,
+			`--defs={globalDefsPath}`,
+			`--ignore="**/_Index/**"`,
+			"--flag:LuauSolverV2=false",
 			project.BUILD_PATH,
 		})
 	end

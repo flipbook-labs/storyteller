@@ -8,7 +8,7 @@ type RoactTree = unknown
 
 -- Storybooks supply their own copy of Roact, so these types describe only the
 -- parts of it that this renderer uses.
-type Packages = {
+export type Packages = {
 	Roact: {
 		createElement: (component: unknown, props: unknown?, ...unknown) -> unknown,
 		mount: (element: unknown, container: Instance, name: string) -> RoactTree,
