@@ -47,7 +47,7 @@ test("classifies one scan into stable story and storybook snapshots", function()
 		} :: unknown
 	) :: Instance
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 
 	expect(scanCount).toBe(1)
@@ -107,7 +107,7 @@ test("collects all relevant ModuleScripts under the root", function()
 		["B.storybook"] = storybookB,
 	})
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 
 	waitFor(function()
@@ -139,7 +139,7 @@ test("discovers hundreds of story modules without loading them", function()
 		storyModule.Parent = root
 	end
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 
 	waitFor(function()
@@ -175,7 +175,7 @@ test("parses each Storybook module into a LoadedStorybook or UnavailableStoryboo
 		["InvalidStorybook.storybook"] = invalidStorybook :: Instance,
 	})
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 
 	waitFor(function()
@@ -202,7 +202,7 @@ test("warns with the Storybook's path and error when it fails to load", function
 	end)
 	logger.addSink(sink)
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 
 	waitFor(function()
@@ -231,7 +231,7 @@ test("evaluates each Storybook once during initial discovery", function()
 	]]
 	storybookModule.Parent = root
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 
 	waitFor(function()
@@ -258,7 +258,7 @@ test("defers initial Storybook evaluation until after start returns", function()
 		storybookModule.Parent = root
 	end
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 
 	expect(loadCount.Value).toBe(0)
@@ -279,7 +279,7 @@ describe("recomputing Story and Storybook modules", function()
 	test("never recomputes when a non-matching ModuleScript is added or removed", function()
 		local root = new("Folder")
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -321,7 +321,7 @@ describe("recomputing Story and Storybook modules", function()
 	test("recomputes when a Story module is added or removed", function()
 		local root = new("Folder")
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		expect(#store.getStoryModules()).toBe(0)
@@ -364,7 +364,7 @@ describe("recomputing Story and Storybook modules", function()
 	test("recomputes when a Storybook module is added or removed", function()
 		local root = new("Folder")
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		expect(#store.getStorybookModules()).toBe(0)
@@ -437,7 +437,7 @@ describe("modules added or removed while the store runs", function()
 		addStorybook(first, "First")
 		local lastStorybook = addStorybook(second, "Last")
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -462,7 +462,7 @@ describe("modules added or removed while the store runs", function()
 		local middleStorybook = addStorybook(new("Folder", { Parent = root }), "Middle")
 		local lastStorybook = addStorybook(new("Folder", { Parent = root }), "Last")
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -487,7 +487,7 @@ describe("user journeys", function()
 	test("creating a new Storybook in Studio", function()
 		local root = new("Folder")
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -555,7 +555,7 @@ describe("orphaned stories", function()
 			}),
 		})
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -592,7 +592,7 @@ describe("orphaned stories", function()
 			}),
 		})
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -610,7 +610,7 @@ describe("orphaned stories", function()
 			storyModule.Parent = root
 		end
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -643,7 +643,7 @@ describe("orphaned stories", function()
 			root = folder
 		end
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -671,7 +671,7 @@ describe("orphaned stories", function()
 			}),
 		})
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -706,7 +706,7 @@ describe("orphaned stories", function()
 			["Foo.storybook"] = storybookModule,
 		})
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -743,7 +743,7 @@ describe("requesting story modules", function()
 	end
 
 	test("serves requests through the record store", function()
-		store = StorytellerStore.new(new("Folder"))
+		store = StorytellerStore.new({ new("Folder") })
 		local request = createRequest("Delegated")
 
 		store.requestStoryModule(StoryModuleRequestPriority.Background, request)
@@ -756,7 +756,7 @@ describe("requesting story modules", function()
 	end)
 
 	test("clears records when the store is destroyed", function()
-		store = StorytellerStore.new(new("Folder"))
+		store = StorytellerStore.new({ new("Folder") })
 		local request = createRequest("Ephemeral")
 
 		store.requestStoryModule(StoryModuleRequestPriority.Background, request)
@@ -803,7 +803,7 @@ describe("frozen Charm state (Studio behavior)", function()
 			["A.storybook"] = storybookModule,
 		})
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 
 		waitFor(function()
@@ -885,7 +885,7 @@ describe("multiple roots", function()
 		expect(table.find(store.getStorybookModules(), excludedStorybook)).toBeNil()
 
 		-- Removing rootA unloads its storybook and orphans while keeping rootB.
-		store.setRoots(rootB)
+		store.setRoots({ rootB })
 
 		waitFor(function()
 			expect(#store.getLoadedStorybooks()).toBe(1)

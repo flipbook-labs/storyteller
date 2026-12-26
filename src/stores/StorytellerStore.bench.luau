@@ -184,7 +184,7 @@ describeEach({
 	test("discovers every story module without evaluating any", function()
 		local root, storyModules = buildSimulatedDataModel(scale.instances, scale.stories)
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 
 		local startTime = os.clock()
 		store.start()
@@ -215,7 +215,7 @@ describeEach({
 			storyRoots = {},
 		}
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 		settle(60, function()
 			return #store.getStoryModules() >= #storyModules
@@ -273,7 +273,7 @@ test("loads every Story from multi-Story modules", function()
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= #storyModules
@@ -314,7 +314,7 @@ test("interactive requests are serviced ahead of background backlog", function()
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= #storyModules
@@ -385,7 +385,7 @@ test("discovers a service-shaped DataModel with place noise", function()
 		end
 	end
 
-	store = StorytellerStore.new(game)
+	store = StorytellerStore.new({ game })
 
 	local startTime = os.clock()
 	store.start()
@@ -415,7 +415,7 @@ test("republishes a single edited story at scale without reloading siblings", fu
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= #storyModules
@@ -506,7 +506,7 @@ test("invalidates every dependent story when a shared dependency changes", funct
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= DEPENDENT_COUNT
@@ -637,7 +637,7 @@ test("loads a heavy dependency corpus lazily with fast selection", function()
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= #storyModules

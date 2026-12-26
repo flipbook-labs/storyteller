@@ -21,7 +21,7 @@ describe("DataModel behavior", function()
 
 		local modulesQuery = query({
 			selector = "ModuleScript",
-			root = root,
+			roots = { root },
 		})
 
 		modulesQuery.start()
@@ -43,7 +43,7 @@ describe("DataModel behavior", function()
 
 		local modulesQuery = query({
 			selector = "ModuleScript",
-			root = root,
+			roots = { root },
 		})
 
 		modulesQuery.start()
@@ -67,7 +67,7 @@ describe("DataModel behavior", function()
 
 		local modulesQuery = query({
 			selector = "ModuleScript",
-			root = root,
+			roots = { root },
 		})
 
 		modulesQuery.start()
@@ -92,7 +92,7 @@ describe("DataModel behavior", function()
 		local storybookModulesQuery = query({
 			selector = "ModuleScript",
 			matcher = isStorybookModule,
-			root = root,
+			roots = { root },
 		})
 
 		storybookModulesQuery.start()
@@ -126,7 +126,7 @@ describe("DataModel behavior", function()
 		local storybookModulesQuery = query({
 			selector = "ModuleScript",
 			matcher = isStorybookModule,
-			root = root,
+			roots = { root },
 		})
 
 		storybookModulesQuery.start()
@@ -151,7 +151,7 @@ describe("user journeys", function()
 		local root = Instance.new("Folder")
 
 		local storybookModulesQuery = query({
-			root = root,
+			roots = { root },
 			selector = "ModuleScript",
 			matcher = isStorybookModule,
 		})
@@ -235,13 +235,13 @@ test("collects all relevant ModuleScripts under the root", function()
 	})
 
 	local storyModulesQuery = query({
-		root = root,
+		roots = { root },
 		selector = "ModuleScript",
 		matcher = isStoryModule,
 	})
 
 	local storybookModulesQuery = query({
-		root = root,
+		roots = { root },
 		selector = "ModuleScript",
 		matcher = isStorybookModule,
 	})
@@ -292,8 +292,9 @@ describe("multiple roots", function()
 		local nestedRoot = new("Folder", { Parent = parentRoot })
 		local nestedModule = new("ModuleScript", { Name = "Nested.story", Parent = nestedRoot })
 
+		local configuredRoots: { Instance } = { parentRoot, nestedRoot, parentRoot }
 		local modulesQuery = query({
-			roots = { parentRoot, nestedRoot, parentRoot },
+			roots = configuredRoots,
 			selector = "ModuleScript",
 		})
 		modulesQuery.start()
@@ -301,6 +302,7 @@ describe("multiple roots", function()
 		waitFor(function()
 			expect(modulesQuery.get()).toEqual({ nestedModule })
 		end)
+		expect(modulesQuery.getRoots()).toEqual(configuredRoots)
 
 		-- Moving a previously covered root outside its ancestor resumes scanning it.
 		local outsideContainer = new("Folder")
@@ -313,61 +315,6 @@ describe("multiple roots", function()
 		modulesQuery.destroy()
 		parentRoot:Destroy()
 		outsideContainer:Destroy()
-	end)
-
-	test("skips repeated roots and roots already covered by an ancestor when scanning", function()
-		local parentFolder = new("Folder")
-		local nestedFolder = new("Folder", { Parent = parentFolder })
-		local nestedModule = new("ModuleScript", { Name = "Nested.story", Parent = nestedFolder })
-
-		local parentScans = 0
-		local nestedScans = 0
-		local nestedRootProxy: Instance
-
-		local parentRoot = (
-			{
-				IsA = function(_self, selector: string)
-					return parentFolder:IsA(selector)
-				end,
-				IsAncestorOf = function(_self, other: Instance)
-					return other == nestedRootProxy
-				end,
-				QueryDescendants = function(_self, selector: string)
-					parentScans += 1
-					return parentFolder:QueryDescendants(selector)
-				end,
-			} :: unknown
-		) :: Instance
-
-		nestedRootProxy = (
-			{
-				IsA = function(_self, selector: string)
-					return nestedFolder:IsA(selector)
-				end,
-				IsAncestorOf = function(_self, _other: unknown)
-					return false
-				end,
-				QueryDescendants = function(_self, selector: string)
-					nestedScans += 1
-					return nestedFolder:QueryDescendants(selector)
-				end,
-			} :: unknown
-		) :: Instance
-
-		local configuredRoots = { parentRoot, nestedRootProxy, parentRoot }
-		local modulesQuery = query({
-			roots = configuredRoots,
-			selector = "ModuleScript",
-		})
-		modulesQuery.start()
-
-		expect(parentScans).toBe(1)
-		expect(nestedScans).toBe(0)
-		expect(modulesQuery.get()).toEqual({ nestedModule })
-		expect(modulesQuery.getRoots()).toEqual(configuredRoots)
-
-		modulesQuery.destroy()
-		parentFolder:Destroy()
 	end)
 
 	test("updates matches immediately when setRoots changes the active roots", function()

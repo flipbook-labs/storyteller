@@ -31,7 +31,7 @@ end
 
 beforeEach(function()
 	local initialRoot = createFolder("InitialUnusedRoot")
-	sharedStore = StorytellerStore.new(initialRoot)
+	sharedStore = StorytellerStore.new({ initialRoot })
 	StorytellerStore.get = function()
 		return sharedStore
 	end
@@ -83,7 +83,7 @@ test("starts scoped discovery on a single root and updates live with setDiscover
 
 	local excludedStorybook = addStorybook(excludedRoot, "Excluded")
 
-	local stop = Storyteller.startDiscovery(rootA)
+	local stop = Storyteller.startDiscovery({ rootA })
 	table.insert(stopCallbacks, stop)
 
 	waitFor(function()
@@ -94,7 +94,7 @@ test("starts scoped discovery on a single root and updates live with setDiscover
 	expect(table.find(sharedStore.getStorybookModules(), excludedStorybook)).toBeNil()
 
 	-- Updating roots adds rootB without re-evaluating StorybookA.
-	Storyteller.setDiscoveryRoots({ rootA :: Instance, rootB :: Instance })
+	Storyteller.setDiscoveryRoots({ rootA, rootB })
 
 	waitFor(function()
 		expect(#Storyteller.getLoadedStorybooks()).toBe(2)
@@ -104,7 +104,7 @@ test("starts scoped discovery on a single root and updates live with setDiscover
 	expect(table.find(sharedStore.getStorybookModules(), excludedStorybook)).toBeNil()
 
 	-- Narrowing to a single root unloads removed roots and keeps rootB.
-	Storyteller.setDiscoveryRoots(rootB)
+	Storyteller.setDiscoveryRoots({ rootB })
 
 	waitFor(function()
 		expect(#Storyteller.getLoadedStorybooks()).toBe(1)
@@ -126,7 +126,7 @@ test("keeps discovery running until the last lease is released", function()
 	local rootA = createFolder("RootA")
 	addStorybook(rootA, "StorybookA")
 
-	local stopFirst = Storyteller.startDiscovery(rootA)
+	local stopFirst = Storyteller.startDiscovery({ rootA })
 	local stopSecond = Storyteller.startDiscovery()
 	table.insert(stopCallbacks, stopFirst)
 	table.insert(stopCallbacks, stopSecond)
@@ -149,7 +149,7 @@ test("applies setDiscoveryRoots called before startDiscovery without scanning th
 	local targetRoot = createFolder("TargetRoot")
 	local targetStorybook = addStorybook(targetRoot, "Target")
 
-	Storyteller.setDiscoveryRoots({ targetRoot :: Instance })
+	Storyteller.setDiscoveryRoots({ targetRoot })
 
 	local stop = Storyteller.startDiscovery()
 	table.insert(stopCallbacks, stop)
