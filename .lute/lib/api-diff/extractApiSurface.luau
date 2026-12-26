@@ -53,6 +53,9 @@ local function resolveSpecifier(repoDir: string, specifier: string, fromFile: st
 	elseif specifier:sub(1, 6) == "@root/" then
 		local rest = specifier:sub(7)
 		return resolveModuleFile(path.format(path.join(srcDir, rest)))
+	elseif specifier:sub(1, 6) == "@repo/" then
+		local rest = specifier:sub(7)
+		return resolveModuleFile(path.format(path.join(repoDir, rest)))
 	elseif specifier:sub(1, 2) == "./" or specifier:sub(1, 3) == "../" then
 		local baseDir = path.format(path.dirname(fromFile))
 		return resolveModuleFile(path.format(path.join(baseDir, specifier)))
@@ -67,7 +70,7 @@ local function writeTempLuaurc(tmpDir: string, repoDir: string): string
 	local srcDir = path.format(path.join(repoDir, "src"))
 
 	local content =
-		`\{\n  "languageMode": "strict",\n  "aliases": \{\n    "pkg": "{pkgDir}",\n    "root": "{srcDir}"\n  \}\n\}\n`
+		`\{\n  "languageMode": "strict",\n  "aliases": \{\n    "pkg": "{pkgDir}",\n    "repo": "{repoDir}",\n    "root": "{srcDir}"\n  \}\n\}\n`
 	fs.writeStringToFile(luaurcPath, content)
 	return luaurcPath
 end
@@ -145,7 +148,7 @@ local function buildEntryRequireSpecifier(entryRelPath: string): string
 	if normalized:sub(1, 4) == "src/" then
 		return `@root/{normalized:sub(5)}`
 	end
-	return `./{normalized}`
+	return `@repo/{normalized}`
 end
 
 local function extractApiSurface(repoDir: string, entryRelPath: string, refLabel: string): types.ApiSurface

@@ -253,6 +253,19 @@ local function diffTables(
 			`[{formatType(after.indexer.key)}]: {formatType(after.indexer.value)}`
 		)
 	elseif before.indexer and after.indexer then
+		if before.indexer.access ~= after.indexer.access then
+			local severity = if after.indexer.access ~= nil then Severity.Breaking else Severity.NonBreaking
+			pushChange(
+				changes,
+				exportKind,
+				ChangeKind.Modified,
+				severity,
+				`{path}[]`,
+				`Changed indexer access from "{before.indexer.access or "read/write"}" to "{after.indexer.access or "read/write"}"`,
+				formatType(before),
+				formatType(after)
+			)
+		end
 		diffTypeExprs(before.indexer.key, after.indexer.key, Variance.Invariant, exportKind, `{path}[key]`, changes)
 		diffTypeExprs(before.indexer.value, after.indexer.value, variance, exportKind, `{path}[]`, changes)
 	end
@@ -348,11 +361,12 @@ local function diffReturnPacks(
 		else {}
 
 	if #afterTypes < #beforeTypes then
+		local severity = if variance == Variance.Contravariant then Severity.NonBreaking else Severity.Breaking
 		pushChange(
 			changes,
 			exportKind,
 			ChangeKind.Removed,
-			Severity.Breaking,
+			severity,
 			`{path}()`,
 			`Return value count decreased from {#beforeTypes} to {#afterTypes}`,
 			nil,
@@ -367,15 +381,19 @@ local function diffReturnPacks(
 	end
 
 	for index = #beforeTypes + 1, #afterTypes do
+		local addedType = afterTypes[index]
+		local severity = if variance == Variance.Contravariant and not isOptionalExpr(addedType)
+			then Severity.Breaking
+			else Severity.Additive
 		pushChange(
 			changes,
 			exportKind,
 			ChangeKind.Added,
-			Severity.Additive,
+			severity,
 			`{path}()#{index}`,
 			`Added return value #{index}`,
 			nil,
-			formatType(afterTypes[index])
+			formatType(addedType)
 		)
 	end
 
@@ -582,6 +600,19 @@ diffTypeExprs = function(
 	end
 
 	if before.tag == TypeTag.Array and after.tag == TypeTag.Array and before.inner and after.inner then
+		if before.access ~= after.access then
+			local severity = if after.access ~= nil then Severity.Breaking else Severity.NonBreaking
+			pushChange(
+				changes,
+				exportKind,
+				ChangeKind.Modified,
+				severity,
+				path,
+				`Changed array access from "{before.access or "read/write"}" to "{after.access or "read/write"}"`,
+				beforeSig,
+				afterSig
+			)
+		end
 		diffTypeExprs(before.inner, after.inner, variance, exportKind, `{path}[]`, changes)
 		return
 	end

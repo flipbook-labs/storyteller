@@ -618,4 +618,59 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		assert.eq(#report.changes, 1)
 		assert.eq(report.recommendedBump, BumpKind.Minor)
 	end)
+
+	suite:case("marks a new required return on a callback parameter as breaking", function()
+		local base = makeSurface("v1.17.0", {
+			subscribe = "(callback: () -> ()) -> ()",
+		}, {})
+		local head = makeSurface("HEAD", {
+			subscribe = "(callback: () -> string) -> ()",
+		}, {})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.hasBreakingChanges, true)
+		assert.eq(report.recommendedBump, BumpKind.Major)
+	end)
+
+	suite:case("marks removing a callback parameter's return as non-breaking", function()
+		local base = makeSurface("v1.17.0", {
+			subscribe = "(callback: () -> string) -> ()",
+		}, {})
+		local head = makeSurface("HEAD", {
+			subscribe = "(callback: () -> ()) -> ()",
+		}, {})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.hasBreakingChanges, false)
+		assert.eq(#report.changes, 1)
+		assert.eq(report.changes[1].severity, Severity.NonBreaking)
+	end)
+
+	suite:case("marks restricting array or indexer write access as breaking", function()
+		local base = makeSurface("v1.17.0", {}, {
+			Names = {
+				body = "{ string }",
+			},
+			Scores = {
+				body = "{ [string]: number }",
+			},
+		})
+		local head = makeSurface("HEAD", {}, {
+			Names = {
+				body = "{ read string }",
+			},
+			Scores = {
+				body = "{ read [string]: number }",
+			},
+		})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.hasBreakingChanges, true)
+		assert.eq(#report.changes, 2)
+		assert.eq(report.changes[1].severity, Severity.Breaking)
+		assert.eq(report.changes[2].severity, Severity.Breaking)
+	end)
 end)

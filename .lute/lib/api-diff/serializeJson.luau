@@ -2,9 +2,17 @@ local json = require("@std/json")
 
 local MAP_KEYS: { [string]: boolean } = {
 	values = true,
-	types = true,
 	properties = true,
 }
+
+local function shouldForceObject(parent: { [unknown]: unknown }, key: string): boolean
+	if key == "types" then
+		-- `ApiSurface.types` is a name-keyed map, while `TypePackExpr.types`
+		-- (whose parent carries `tag = "explicit"`) is an array of return types.
+		return parent.tag == nil
+	end
+	return MAP_KEYS[key] == true
+end
 
 local function toJsonValue(value: unknown, forceObject: boolean): json.Value
 	if value == nil then
@@ -18,7 +26,7 @@ local function toJsonValue(value: unknown, forceObject: boolean): json.Value
 	end
 
 	local tbl = value :: { [unknown]: unknown }
-	local isArray = not forceObject and (#tbl > 0 or next(tbl) == nil)
+	local isArray = if #tbl > 0 then true elseif next(tbl) == nil then not forceObject else false
 	if isArray then
 		local arr: json.Array = {}
 		for _, item in tbl :: { unknown } do
@@ -30,7 +38,7 @@ local function toJsonValue(value: unknown, forceObject: boolean): json.Value
 	local obj: { [string]: json.Value } = {}
 	for key, item in tbl do
 		if typeof(key) == "string" then
-			obj[key] = toJsonValue(item, MAP_KEYS[key] == true)
+			obj[key] = toJsonValue(item, shouldForceObject(tbl, key))
 		end
 	end
 	return json.object(obj)
