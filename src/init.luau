@@ -45,6 +45,9 @@ export type Storybook = types.Storybook
 export type LoadedStorybook = types.LoadedStorybook
 export type UnavailableStorybook = types.UnavailableStorybook
 export type StoryProps<Controls = DefaultStoryControls> = types.StoryProps<Controls>
+--[[
+	@deprecated v1.20.0 -- Internal type slated for removal in 2.0. No public export accepts it.
+]]
 export type StoryRenderer<T> = types.StoryRenderer<T>
 export type LoadedStoryModule = types.LoadedStoryModule
 export type UnavailableStoryModule = types.UnavailableStoryModule

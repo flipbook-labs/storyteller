@@ -3,7 +3,7 @@ local JestGlobals = require("@pkg/JestGlobals")
 local StoryModuleRecordStore = require("@root/stores/StoryModuleRecordStore")
 local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
 local StorytellerStore = require("./StorytellerStore")
-local isStoryModule = require("@root/isStoryModule")
+local isStoryModule = require("@root/validation/isStoryModule")
 local types = require("@root/types")
 
 local describe = JestGlobals.describe
