@@ -11,7 +11,6 @@ Follow these rules when designing new exports or evolving existing ones:
 - **Do not add React hooks or React components.** Existing React exports (`useStorybooks`, `useOrphanedStoryModules`, `useStory`, `StoryContainer`, and `StorytellerProvider`) stay only until 2.0. Removing the hooks drops `ReactCharm`, and removing the components moves `React` into development dependencies alongside the other UI frameworks used by the test suite.
 - **Expose reactive state through Charm getters.** Hosts using React read Storyteller's Charm getters through `ReactCharm.useSignalState`. Hosts using another framework subscribe through Charm directly.
 - **Keep discovery and mounting imperative.** Hosts control discovery roots, loading, and story mounting through plain Luau functions and returned handles rather than framework-specific wrapper components.
-- **Enforce this through review, not a hook lint.** Contributors and agents follow this guide when adding exports. Storyteller does not add a CI lint rule rejecting new `use*` hooks, because that rule would become dead weight once the React surface leaves in 2.0.
 
 ## Marking deprecations
 
