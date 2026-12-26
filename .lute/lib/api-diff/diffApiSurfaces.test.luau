@@ -82,6 +82,7 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 
 		assert.eq(report.recommendedBump, BumpKind.None)
 		assert.eq(report.hasBreakingChanges, false)
+		assert.eq(report.hasBreakingTypeChanges, false)
 		assert.eq(#report.changes, 0)
 	end)
 
@@ -100,11 +101,33 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 
 		assert.eq(report.recommendedBump, BumpKind.Major)
 		assert.eq(report.hasBreakingChanges, true)
+		assert.eq(report.hasBreakingTypeChanges, true)
 		assert.eq(#report.changes, 2)
 		for _, change in report.changes do
 			assert.eq(change.severity, Severity.Breaking)
 			assert.eq(change.changeKind, ChangeKind.Removed)
 		end
+	end)
+
+	suite:case("recommends a minor bump without a breaking value flag when only exported types break", function()
+		local base = makeSurface("v1.17.0", {
+			render = "(container: Instance) -> ()",
+		}, {
+			StoryRenderer = { body = "{ mount: () -> () }" },
+		})
+		local head = makeSurface("HEAD", {
+			render = "(container: Instance) -> ()",
+		}, {})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.recommendedBump, BumpKind.Minor)
+		assert.eq(report.hasBreakingChanges, false)
+		assert.eq(report.hasBreakingTypeChanges, true)
+		assert.eq(#report.changes, 1)
+		assert.eq(report.changes[1].exportKind, ExportKind.Type)
+		assert.eq(report.changes[1].severity, Severity.Breaking)
+		assert.eq(report.changes[1].changeKind, ChangeKind.Removed)
 	end)
 
 	suite:case("treats added value and type exports as additive", function()
@@ -154,8 +177,9 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		assert.eq(additiveReport.changes[1].severity, Severity.Additive)
 
 		local breakingReport = diffApiSurfaces(base, breakingHead)
-		assert.eq(breakingReport.recommendedBump, BumpKind.Major)
-		assert.eq(breakingReport.hasBreakingChanges, true)
+		assert.eq(breakingReport.recommendedBump, BumpKind.Minor)
+		assert.eq(breakingReport.hasBreakingChanges, false)
+		assert.eq(breakingReport.hasBreakingTypeChanges, true)
 		assert.eq(#breakingReport.changes, 1)
 		assert.eq(breakingReport.changes[1].path, "Story.id")
 		assert.eq(breakingReport.changes[1].severity, Severity.Breaking)
@@ -182,14 +206,16 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		})
 
 		local requiredReport = diffApiSurfaces(base, madeRequired)
-		assert.eq(requiredReport.recommendedBump, BumpKind.Major)
-		assert.eq(requiredReport.hasBreakingChanges, true)
+		assert.eq(requiredReport.recommendedBump, BumpKind.Minor)
+		assert.eq(requiredReport.hasBreakingChanges, false)
+		assert.eq(requiredReport.hasBreakingTypeChanges, true)
 		assert.eq(requiredReport.changes[1].path, "Story.controls")
 		assert.eq(requiredReport.changes[1].severity, Severity.Breaking)
 
 		local optionalReport = diffApiSurfaces(base, madeOptional)
-		assert.eq(optionalReport.recommendedBump, BumpKind.Major)
-		assert.eq(optionalReport.hasBreakingChanges, true)
+		assert.eq(optionalReport.recommendedBump, BumpKind.Minor)
+		assert.eq(optionalReport.hasBreakingChanges, false)
+		assert.eq(optionalReport.hasBreakingTypeChanges, true)
 		assert.eq(optionalReport.changes[1].path, "Story.name")
 		assert.eq(optionalReport.changes[1].severity, Severity.Breaking)
 	end)
@@ -272,8 +298,10 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		assert.eq(addReport.hasBreakingChanges, false)
 
 		local removeReport = diffApiSurfaces(base, removedVariant)
-		assert.eq(removeReport.recommendedBump, BumpKind.Major)
-		assert.eq(removeReport.hasBreakingChanges, true)
+		assert.eq(removeReport.recommendedBump, BumpKind.Minor)
+		assert.eq(removeReport.hasBreakingChanges, false)
+		assert.eq(removeReport.hasBreakingTypeChanges, true)
+		assert.eq(removeReport.changes[1].severity, Severity.Breaking)
 	end)
 
 	suite:case("flags breaking generic parameter changes on exported types", function()
@@ -291,8 +319,10 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		})
 
 		local report = diffApiSurfaces(base, addedRequiredGeneric)
-		assert.eq(report.recommendedBump, BumpKind.Major)
-		assert.eq(report.hasBreakingChanges, true)
+		assert.eq(report.recommendedBump, BumpKind.Minor)
+		assert.eq(report.hasBreakingChanges, false)
+		assert.eq(report.hasBreakingTypeChanges, true)
+		assert.eq(report.changes[1].severity, Severity.Breaking)
 	end)
 
 	suite:case("lists a warning once when the baseline and current surfaces both have it", function()
@@ -489,10 +519,18 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		local changed = diffApiSurfaces(makeBox("string"), makeBox("number"))
 		local added = diffApiSurfaces(makeBox(nil), makeBox("string"))
 
-		assert.eq(removed.recommendedBump, BumpKind.Major)
+		assert.eq(removed.recommendedBump, BumpKind.Minor)
+		assert.eq(removed.hasBreakingChanges, false)
+		assert.eq(removed.hasBreakingTypeChanges, true)
 		assert.eq(removed.changes[1].path, "Box<T>")
-		assert.eq(changed.recommendedBump, BumpKind.Major)
+		assert.eq(removed.changes[1].severity, Severity.Breaking)
+		assert.eq(changed.recommendedBump, BumpKind.Minor)
+		assert.eq(changed.hasBreakingChanges, false)
+		assert.eq(changed.hasBreakingTypeChanges, true)
+		assert.eq(changed.changes[1].severity, Severity.Breaking)
 		assert.eq(added.recommendedBump, BumpKind.Minor)
+		assert.eq(added.hasBreakingTypeChanges, false)
+		assert.eq(added.changes[1].severity, Severity.Additive)
 	end)
 
 	suite:case("compares variadic parameters and return values", function()
@@ -570,7 +608,9 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 
 		local report = diffApiSurfaces(base, head)
 
-		assert.eq(report.hasBreakingChanges, true)
+		assert.eq(report.hasBreakingChanges, false)
+		assert.eq(report.hasBreakingTypeChanges, true)
+		assert.eq(report.changes[1].severity, Severity.Breaking)
 		assert.eq(report.changes[1].before, "T")
 		assert.eq(report.changes[1].after, "U")
 	end)
@@ -668,7 +708,9 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 
 		local report = diffApiSurfaces(base, head)
 
-		assert.eq(report.hasBreakingChanges, true)
+		assert.eq(report.recommendedBump, BumpKind.Minor)
+		assert.eq(report.hasBreakingChanges, false)
+		assert.eq(report.hasBreakingTypeChanges, true)
 		assert.eq(#report.changes, 2)
 		assert.eq(report.changes[1].severity, Severity.Breaking)
 		assert.eq(report.changes[2].severity, Severity.Breaking)

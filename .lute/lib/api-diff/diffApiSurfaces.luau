@@ -42,14 +42,19 @@ local function isComparable(
 	return isResolved(baseline, exportKind, name) and isResolved(current, exportKind, name)
 end
 
-local function computeBump(changes: { types.ApiChange }): (types.BumpKind, boolean)
-	local hasBreaking = false
+local function computeBump(changes: { types.ApiChange }): (types.BumpKind, boolean, boolean)
+	local hasBreakingValue = false
+	local hasBreakingType = false
 	local hasAdditive = false
 	local hasNonBreaking = false
 
 	for _, change in changes do
 		if change.severity == Severity.Breaking then
-			hasBreaking = true
+			if change.exportKind == ExportKind.Type then
+				hasBreakingType = true
+			else
+				hasBreakingValue = true
+			end
 		elseif change.severity == Severity.Additive then
 			hasAdditive = true
 		else
@@ -57,14 +62,14 @@ local function computeBump(changes: { types.ApiChange }): (types.BumpKind, boole
 		end
 	end
 
-	if hasBreaking then
-		return BumpKind.Major, true
-	elseif hasAdditive then
-		return BumpKind.Minor, false
+	if hasBreakingValue then
+		return BumpKind.Major, true, hasBreakingType
+	elseif hasBreakingType or hasAdditive then
+		return BumpKind.Minor, false, hasBreakingType
 	elseif hasNonBreaking then
-		return BumpKind.Patch, false
+		return BumpKind.Patch, false, false
 	end
-	return BumpKind.None, false
+	return BumpKind.None, false, false
 end
 
 local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSurface): types.ApiDiffReport
@@ -178,7 +183,7 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 		end
 	end
 
-	local bump, hasBreaking = computeBump(changes)
+	local bump, hasBreaking, hasBreakingTypes = computeBump(changes)
 
 	return {
 		schemaVersion = 1,
@@ -187,6 +192,7 @@ local function diffApiSurfaces(baseline: types.ApiSurface, current: types.ApiSur
 		entryModule = current.entryModule,
 		recommendedBump = bump,
 		hasBreakingChanges = hasBreaking,
+		hasBreakingTypeChanges = hasBreakingTypes,
 		changes = changes,
 		noLongerResolved = noLongerResolved,
 		warnings = warnings,

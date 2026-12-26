@@ -22,7 +22,7 @@ args:add("entry", "option", {
 	default = "src/init.luau",
 })
 args:add("gate", "flag", {
-	help = "Exit with an error on breaking or no longer resolvable exports unless a pending Changewrite entry is major or flagged Breaking",
+	help = "Exit with an error on breaking or no longer resolvable value exports unless a pending Changewrite entry is major or flagged Breaking",
 })
 args:add("markdown-out", "option", {
 	help = "Write the Markdown report to this file",
@@ -131,23 +131,22 @@ if pullRequest then
 	end
 end
 
-if args:has("gate") and (report.hasBreakingChanges or #report.noLongerResolved > 0) then
-	local gate = checkChangewriteGate(readChangewriteEntries())
-	if gate.isAllowed then
-		logger.info(`breaking changes are declared by {table.concat(gate.matchingEntries, ", ")}`)
-	else
-		if #report.noLongerResolved > 0 then
-			local names: { string } = {}
-			for _, export in report.noLongerResolved do
-				table.insert(names, `{export.name} ({export.exportKind})`)
-			end
+if args:has("gate") then
+	local gate = checkChangewriteGate(report, readChangewriteEntries())
+	if not gate.isAllowed then
+		if #gate.unresolvedValues > 0 then
 			logger.err(
-				`can't check these exports, which resolved at {baseRef} but no longer do: {table.concat(names, ", ")}`
+				`can't check these value exports, which resolved at {baseRef} but no longer do: {table.concat(
+					gate.unresolvedValues,
+					", "
+				)}`
 			)
 		end
 		logger.err(
-			`breaking or unresolved changes to the public API need a {CHANGES_DIR} entry with bump = "major" or flags = \{ "Breaking" \}`
+			`breaking or unresolved changes to public value exports need a {CHANGES_DIR} entry with bump = "major" or flags = \{ "Breaking" \}`
 		)
 		process.exit(1)
+	elseif #gate.matchingEntries > 0 then
+		logger.info(`breaking changes are declared by {table.concat(gate.matchingEntries, ", ")}`)
 	end
 end

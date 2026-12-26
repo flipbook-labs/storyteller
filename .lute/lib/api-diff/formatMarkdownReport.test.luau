@@ -13,8 +13,15 @@ local Severity = enums.Severity
 
 local function makeReport(changes: { types.ApiChange }, noLongerResolved: { types.ExportRef }?): types.ApiDiffReport
 	local hasBreakingChanges = false
+	local hasBreakingTypeChanges = false
 	for _, change in changes do
-		hasBreakingChanges = hasBreakingChanges or change.severity == Severity.Breaking
+		if change.severity == Severity.Breaking then
+			if change.exportKind == ExportKind.Type then
+				hasBreakingTypeChanges = true
+			else
+				hasBreakingChanges = true
+			end
+		end
 	end
 	return {
 		schemaVersion = 1,
@@ -23,6 +30,7 @@ local function makeReport(changes: { types.ApiChange }, noLongerResolved: { type
 		entryModule = "src/init.luau",
 		recommendedBump = if hasBreakingChanges then BumpKind.Major else BumpKind.Minor,
 		hasBreakingChanges = hasBreakingChanges,
+		hasBreakingTypeChanges = hasBreakingTypeChanges,
 		changes = changes,
 		noLongerResolved = noLongerResolved or {},
 		warnings = {},
@@ -109,52 +117,95 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 		assert.strContains(markdown, "1 export can't be checked anymore:** `render`")
 	end)
 
-	suite:case("groups changes into breaking, additive, and non-breaking sections", function()
-		local report: types.ApiDiffReport = {
-			schemaVersion = 1,
-			baselineRef = "v1.17.0",
-			currentRef = "HEAD",
-			entryModule = "src/init.luau",
-			recommendedBump = BumpKind.Major,
-			hasBreakingChanges = true,
-			changes = {
-				{
-					exportKind = ExportKind.Type,
-					changeKind = ChangeKind.Modified,
-					severity = Severity.Breaking,
-					path = "Story.controls",
-					message = "Property became required",
-					before = "StoryControlsSchema?",
-					after = "StoryControlsSchema",
+	suite:case(
+		"surfaces breaking type changes in their own warning section without recommending a major bump",
+		function()
+			local report: types.ApiDiffReport = {
+				schemaVersion = 1,
+				baselineRef = "v1.17.0",
+				currentRef = "HEAD",
+				entryModule = "src/init.luau",
+				recommendedBump = BumpKind.Minor,
+				hasBreakingChanges = false,
+				hasBreakingTypeChanges = true,
+				changes = {
+					{
+						exportKind = ExportKind.Type,
+						changeKind = ChangeKind.Modified,
+						severity = Severity.Breaking,
+						path = "Story.controls",
+						message = "Property became required",
+						before = "StoryControlsSchema?",
+						after = "StoryControlsSchema",
+					},
+					{
+						exportKind = ExportKind.Type,
+						changeKind = ChangeKind.Removed,
+						severity = Severity.Breaking,
+						path = "LegacyStory",
+						message = 'Removed exported type "LegacyStory"',
+						before = "{ name: string }",
+						declaration = "export type LegacyStory = { name: string }",
+					},
+					{
+						exportKind = ExportKind.Value,
+						changeKind = ChangeKind.Added,
+						severity = Severity.Additive,
+						path = "loadStories",
+						message = "Added value export",
+						after = "(module: ModuleScript) -> ()",
+					},
 				},
-				{
-					exportKind = ExportKind.Value,
-					changeKind = ChangeKind.Added,
-					severity = Severity.Additive,
-					path = "loadStories",
-					message = "Added value export",
-					after = "(module: ModuleScript) -> ()",
+				noLongerResolved = {},
+				warnings = {
+					{
+						exportName = "dynamicExport",
+						message = "Could not resolve dynamic export type",
+					},
 				},
-			},
-			noLongerResolved = {},
-			warnings = {
-				{
-					exportName = "dynamicExport",
-					message = "Could not resolve dynamic export type",
-				},
-			},
+			}
+
+			local markdown = formatMarkdownReport(report)
+
+			assert.strContains(markdown, "2 breaking type changes, 1 compatible change")
+			assert.strContains(markdown, "> [!WARNING]")
+			assert.eq(markdown:find("> [!CAUTION]", 1, true), nil)
+			assert.strContains(markdown, "needs a **minor** version bump")
+			assert.strContains(markdown, "### ⚠️ Breaking type changes")
+			assert.eq(markdown:find("### 💥 Breaking changes", 1, true), nil)
+			assert.strContains(markdown, "Story.controls")
+			assert.strContains(
+				markdown,
+				"**1 removed type export**\n\n```luau\nexport type LegacyStory = { name: string }\n```"
+			)
+			assert.strContains(markdown, "1 compatible change")
+			assert.strContains(markdown, "loadStories")
+			assert.strContains(markdown, "couldn't be compared")
+			assert.strContains(markdown, "dynamicExport")
+		end
+	)
+
+	suite:case("separates breaking value changes from breaking type changes when both exist", function()
+		local typeChange: types.ApiChange = {
+			exportKind = ExportKind.Type,
+			changeKind = ChangeKind.Modified,
+			severity = Severity.Breaking,
+			path = "BooleanControl.type",
+			message = "Changed type",
+			before = "ControlType",
+			after = '"Boolean"',
 		}
 
-		local markdown = formatMarkdownReport(report)
+		local markdown = formatMarkdownReport(makeReport({ loadChange, typeChange, newExport }))
 
-		assert.strContains(markdown, "v1.17.0")
-		assert.strContains(markdown, "major")
-		assert.strContains(markdown, "Breaking changes")
-		assert.strContains(markdown, "Story.controls")
-		assert.strContains(markdown, "1 compatible change")
-		assert.strContains(markdown, "loadStories")
-		assert.strContains(markdown, "couldn't be compared")
-		assert.strContains(markdown, "dynamicExport")
+		assert.strContains(markdown, "1 breaking change, 1 breaking type change, 1 compatible change")
+		assert.strContains(markdown, "> [!CAUTION]")
+		assert.strContains(markdown, "needs a **major** version bump")
+		assert.strContains(markdown, "### 💥 Breaking changes")
+		assert.strContains(markdown, "### ⚠️ Breaking type changes")
+		assert.strContains(markdown, "load(id)")
+		assert.strContains(markdown, "BooleanControl.type")
+		assert.strContains(markdown, "<details>\n<summary>✨ <b>1 new export</b></summary>")
 	end)
 
 	suite:case("renders an unchanged message when there are no API differences", function()
@@ -165,6 +216,7 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 			entryModule = "src/init.luau",
 			recommendedBump = BumpKind.None,
 			hasBreakingChanges = false,
+			hasBreakingTypeChanges = false,
 			changes = {},
 			noLongerResolved = {},
 			warnings = {},
@@ -201,6 +253,7 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 			entryModule = "src/init.luau",
 			recommendedBump = BumpKind.None,
 			hasBreakingChanges = false,
+			hasBreakingTypeChanges = false,
 			changes = {},
 			noLongerResolved = {},
 			warnings = {

@@ -109,18 +109,24 @@ local function formatWarningTable(warnings: { types.ApiWarning }): string
 	return table.concat(lines, "\n")
 end
 
-local function formatVerdict(breakingCount: number, compatibleCount: number, warningCount: number): string
+local function formatVerdict(
+	breakingCount: number,
+	breakingTypeCount: number,
+	compatibleCount: number,
+	warningCount: number
+): string
 	local parts: { string } = {}
 	if breakingCount > 0 then
-		table.insert(parts, `{breakingCount} breaking`)
+		table.insert(parts, pluralize(breakingCount, "breaking change"))
+	end
+	if breakingTypeCount > 0 then
+		table.insert(parts, pluralize(breakingTypeCount, "breaking type change"))
 	end
 	if compatibleCount > 0 then
-		table.insert(parts, `{compatibleCount} compatible`)
+		table.insert(parts, pluralize(compatibleCount, "compatible change"))
 	end
 
-	local verdict = if #parts > 0
-		then `{table.concat(parts, ", ")} {if breakingCount + compatibleCount == 1 then "change" else "changes"}`
-		else "no changes"
+	local verdict = if #parts > 0 then table.concat(parts, ", ") else "no changes"
 	if warningCount > 0 then
 		return `{verdict}, but some exports couldn't be compared`
 	end
@@ -131,30 +137,49 @@ end
 local function formatMarkdownReport(report: types.ApiDiffReport, options: Options?): string
 	local breaking: { types.ApiChange } = {}
 	local removedExports: { types.ApiChange } = {}
+	local breakingTypes: { types.ApiChange } = {}
+	local removedTypes: { types.ApiChange } = {}
 	local compatible: { types.ApiChange } = {}
 	local newExports: { types.ApiChange } = {}
 	local breakingCount = 0
+	local breakingTypeCount = 0
 
 	for _, change in report.changes do
 		local isBreaking = change.severity == Severity.Breaking
+		local isTypeExport = change.exportKind == ExportKind.Type
 		if isBreaking then
-			breakingCount += 1
+			if isTypeExport then
+				breakingTypeCount += 1
+			else
+				breakingCount += 1
+			end
 		end
 
 		-- Only a change to a whole export has a declaration.
 		if change.declaration and change.changeKind == ChangeKind.Removed then
-			table.insert(removedExports, change)
+			if isTypeExport then
+				table.insert(removedTypes, change)
+			else
+				table.insert(removedExports, change)
+			end
 		elseif change.declaration and change.changeKind == ChangeKind.Added then
 			table.insert(newExports, change)
 		elseif isBreaking then
-			table.insert(breaking, change)
+			if isTypeExport then
+				table.insert(breakingTypes, change)
+			else
+				table.insert(breaking, change)
+			end
 		else
 			table.insert(compatible, change)
 		end
 	end
 
 	local hasBreaking = breakingCount > 0
-	local verdict = formatVerdict(breakingCount, #report.changes - breakingCount, #report.warnings)
+	local hasBreakingTypes = breakingTypeCount > 0
+	local hasAnyBreaking = hasBreaking or hasBreakingTypes
+	local compatibleCount = #report.changes - breakingCount - breakingTypeCount
+	local verdict = formatVerdict(breakingCount, breakingTypeCount, compatibleCount, #report.warnings)
 	local blocks = {
 		"## 🧬 Public API",
 		`Comparing \`{report.currentRef}\` with \`{report.baselineRef}\`: {verdict}.`,
@@ -164,6 +189,11 @@ local function formatMarkdownReport(report: types.ApiDiffReport, options: Option
 		table.insert(
 			blocks,
 			`> [!CAUTION]\n> 💥 **{pluralize(breakingCount, "breaking change")}.** Releasing this needs a **{report.recommendedBump:lower()}** version bump.`
+		)
+	elseif hasBreakingTypes then
+		table.insert(
+			blocks,
+			`> [!WARNING]\n> ⚠️ **{pluralize(breakingTypeCount, "breaking type change")}.** Breaking type changes don't require a major bump. Releasing this needs a **{report.recommendedBump:lower()}** version bump.`
 		)
 	elseif report.recommendedBump ~= BumpKind.None then
 		table.insert(
@@ -194,6 +224,17 @@ local function formatMarkdownReport(report: types.ApiDiffReport, options: Option
 		end
 	end
 
+	if hasBreakingTypes then
+		table.insert(blocks, "### ⚠️ Breaking type changes")
+		if #breakingTypes > 0 then
+			table.insert(blocks, formatChangeTable(report, breakingTypes))
+		end
+		if #removedTypes > 0 then
+			table.insert(blocks, `**{pluralize(#removedTypes, "removed type export")}**`)
+			table.insert(blocks, formatDeclarations(removedTypes))
+		end
+	end
+
 	-- Breaking changes are what a reviewer has to look at first. When there are any,
 	-- the new exports and compatible changes start out closed.
 	if #newExports > 0 then
@@ -202,7 +243,7 @@ local function formatMarkdownReport(report: types.ApiDiffReport, options: Option
 			formatDetails(
 				`✨ <b>{pluralize(#newExports, "new export")}</b>`,
 				formatDeclarations(newExports),
-				not hasBreaking
+				not hasAnyBreaking
 			)
 		)
 	end
@@ -212,7 +253,7 @@ local function formatMarkdownReport(report: types.ApiDiffReport, options: Option
 			formatDetails(
 				`🌱 <b>{pluralize(#compatible, "compatible change")} to existing exports</b>`,
 				formatChangeTable(report, compatible),
-				not hasBreaking
+				not hasAnyBreaking
 			)
 		)
 	end

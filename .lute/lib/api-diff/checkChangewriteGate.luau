@@ -1,7 +1,10 @@
 local parser = require("@std/syntax/parser")
 local syntaxTypes = require("@std/syntax/types")
 
+local enums = require("./enums")
 local types = require("./types")
+
+local ExportKind = enums.ExportKind
 
 local function hasBreakingFlag(expr: syntaxTypes.CstExpr): boolean
 	if expr.tag ~= "table" then
@@ -47,7 +50,26 @@ local function isBreakingEntry(source: string): boolean
 	return false
 end
 
-local function checkChangewriteGate(entries: { [string]: string }): types.ChangewriteGateResult
+local function checkChangewriteGate(
+	report: types.ApiDiffReport,
+	entries: { [string]: string }
+): types.ChangewriteGateResult
+	local unresolvedValues: { string } = {}
+	for _, export in report.noLongerResolved do
+		if export.exportKind == ExportKind.Value then
+			table.insert(unresolvedValues, export.name)
+		end
+	end
+	table.sort(unresolvedValues)
+
+	if not report.hasBreakingChanges and #unresolvedValues == 0 then
+		return {
+			isAllowed = true,
+			matchingEntries = {},
+			unresolvedValues = unresolvedValues,
+		}
+	end
+
 	local matching: { string } = {}
 	for filename, content in entries do
 		if filename:match("%.luau$") and isBreakingEntry(content) then
@@ -59,6 +81,7 @@ local function checkChangewriteGate(entries: { [string]: string }): types.Change
 	return {
 		isAllowed = #matching > 0,
 		matchingEntries = matching,
+		unresolvedValues = unresolvedValues,
 	}
 end
 

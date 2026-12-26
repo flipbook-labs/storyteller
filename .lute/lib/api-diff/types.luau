@@ -133,6 +133,7 @@ export type ApiDiffReport = {
 	entryModule: string,
 	recommendedBump: BumpKind,
 	hasBreakingChanges: boolean,
+	hasBreakingTypeChanges: boolean,
 	changes: { ApiChange },
 	-- Exports whose type luau-lsp could work out in the baseline but not in the
 	-- working tree. They aren't in `changes`, because there's no type to compare,
@@ -144,6 +145,7 @@ export type ApiDiffReport = {
 export type ChangewriteGateResult = {
 	isAllowed: boolean,
 	matchingEntries: { string },
+	unresolvedValues: { string },
 }
 
 export type TypeofResolver = (modulePath: string, expression: string) -> TypeExpr?
