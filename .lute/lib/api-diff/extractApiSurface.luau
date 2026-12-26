@@ -4,9 +4,11 @@ local process = require("@std/process")
 local system = require("@std/system")
 
 local createTempDir = require("./createTempDir")
+local extractExportNamesFromSource = require("./extractExportNamesFromSource")
 local extractTypesFromSource = require("./extractTypesFromSource")
 local parseAnnotatedExports = require("./parseAnnotatedExports")
 local parseAnnotatedLocals = require("./parseAnnotatedLocals")
+local probeValueExports = require("./probeValueExports")
 local types = require("./types")
 
 local GLOBAL_TYPES_URL = "https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.lua"
@@ -131,6 +133,13 @@ local function stripTypeofExportAliases(source: string): string
 	return table.concat(lines, "\n")
 end
 
+local function formatPropertyAccess(name: string): string
+	if name:match("^[%a_][%w_]*$") then
+		return `.{name}`
+	end
+	return `[{string.format("%q", name)}]`
+end
+
 local function buildEntryRequireSpecifier(entryRelPath: string): string
 	local normalized = entryRelPath:gsub("^%./", ""):gsub("%.luau$", "")
 	if normalized:sub(1, 4) == "src/" then
@@ -147,12 +156,59 @@ local function extractApiSurface(repoDir: string, entryRelPath: string, refLabel
 		local luaurcPath = writeTempLuaurc(tmpDir, repoDir)
 		local sourcemapPath = generateSourcemap(repoDir, tmpDir)
 
+		local entryFullPath = path.format(path.join(repoDir, entryRelPath))
 		local probePath = path.format(path.join(tmpDir, "probe.luau"))
 		local requireSpecifier = buildEntryRequireSpecifier(entryRelPath)
 		fs.writeStringToFile(probePath, `local API = require("{requireSpecifier}")\nreturn API\n`)
 
 		local annotatedEntry = runLuauLspAnnotate(repoDir, probePath, defsPath, luaurcPath, sourcemapPath)
 		local values, valueWarnings = parseAnnotatedExports(annotatedEntry, "API")
+
+		--[[
+			When any exported member has a recursive type that `luau-lsp --annotate`
+			cannot print (such as `React.ReactNode`), annotating the whole `API`
+			table aborts with empty stdout. Fall back to probing individual members
+			without binding the full export table to a local.
+		]]
+		if annotatedEntry:match("%S") == nil and fs.exists(entryFullPath) then
+			local exportNames = extractExportNamesFromSource(fs.readFileToString(entryFullPath))
+			if exportNames and #exportNames > 0 then
+				local batchCounter = 0
+				values, valueWarnings = probeValueExports(exportNames, function(batch: { string })
+					batchCounter += 1
+					local lines: { string } = {}
+					local returns: { string } = {}
+					for index, name in batch do
+						local binding = `__export_{index}`
+						table.insert(
+							lines,
+							`local {binding} = require("{requireSpecifier}"){formatPropertyAccess(name)}`
+						)
+						table.insert(returns, binding)
+					end
+					table.insert(lines, `return {table.concat(returns, ", ")}`)
+
+					local batchProbePath = path.format(path.join(tmpDir, `probe_batch_{batchCounter}.luau`))
+					fs.writeStringToFile(batchProbePath, `{table.concat(lines, "\n")}\n`)
+
+					local annotatedBatch =
+						runLuauLspAnnotate(repoDir, batchProbePath, defsPath, luaurcPath, sourcemapPath)
+					if annotatedBatch:match("%S") == nil then
+						return nil
+					end
+
+					local parsedLocals = parseAnnotatedLocals(annotatedBatch)
+					local resolved: { [string]: types.TypeExpr } = {}
+					for index, name in batch do
+						local parsedType = parsedLocals[`__export_{index}`]
+						if parsedType then
+							resolved[name] = parsedType
+						end
+					end
+					return resolved
+				end)
+			end
+		end
 
 		local typeofCache: { [string]: { [string]: types.TypeExpr } } = {}
 		local shadowCounter = 0
@@ -172,7 +228,6 @@ local function extractApiSurface(repoDir: string, entryRelPath: string, refLabel
 			return cached[expressionName]
 		end
 
-		local entryFullPath = path.format(path.join(repoDir, entryRelPath))
 		local exportedTypes, typeWarnings = extractTypesFromSource(entryFullPath, {
 			readFile = function(filePath: string): string?
 				if not fs.exists(filePath) then
