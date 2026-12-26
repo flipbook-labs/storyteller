@@ -470,7 +470,7 @@ end
 
 --[[
 	@deprecated v2.0.0 Scanning `game` by default is deprecated. Pass `roots`
-	to `StorytellerProvider` instead. Storyteller 2.0 removes default `game`
+	to `startDiscovery` instead. Storyteller 2.0 removes default `game`
 	scanning.
 
 	Caching relies on this computed staying dependency-free: a Charm signal

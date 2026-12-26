@@ -3,6 +3,6 @@ return {
 	category = "Features",
 	kind = "discovery",
 	flags = { "Deprecated" },
-	summary = "Accept a roots prop on StorytellerProvider to scope discovery, and deprecate scanning game by default.",
-	body = "Pass an `Instance` or array of `Instance`s to `StorytellerProvider`'s `roots` prop to limit discovery to those containers. Omitting `roots` continues to scan `game` during 1.x and will be removed in Storyteller 2.0.",
+	summary = "Add startDiscovery and setDiscoveryRoots for scoped multi-root discovery, and deprecate StorytellerProvider and default game scanning.",
+	body = "Call `Storyteller.startDiscovery(roots)` with an `Instance` or array of `Instance`s to start scoped discovery, and `Storyteller.setDiscoveryRoots(roots)` to update active roots live. `StorytellerProvider` and omitting `roots` to scan `game` remain supported in 1.x and will be removed in Storyteller 2.0.",
 }
