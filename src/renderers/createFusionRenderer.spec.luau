@@ -4,7 +4,7 @@ local JestGlobals = require("@pkg/JestGlobals")
 
 local ControlTypes = require("@root/controls/ControlTypes")
 local createStory = require("@root/test-utils/createStory")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local beforeEach = JestGlobals.beforeEach
@@ -60,7 +60,7 @@ describe("Fusion 0.3.0", function()
 	test("render a Fusion component", function()
 		local story = createFusionStory(TextStory)
 
-		render(container, story)
+		mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 		expect(container:FindFirstChildWhichIsA("TextLabel")).toBeDefined()
@@ -68,7 +68,7 @@ describe("Fusion 0.3.0", function()
 
 	test("unmount a Fusion component", function()
 		local story = createFusionStory(TextStory)
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 
@@ -84,7 +84,7 @@ describe("Fusion 0.3.0", function()
 			isDisabled = true,
 		} :: StoryControlsSchema
 
-		render(container, story)
+		mountStory(container, story)
 
 		local element = container:FindFirstChildWhichIsA("TextButton")
 		assert(element, "no element found")
@@ -100,7 +100,7 @@ describe("Fusion 0.3.0", function()
 			isDisabled = true,
 		} :: StoryControlsSchema
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 
@@ -131,7 +131,7 @@ describe("Fusion 0.3.0", function()
 		})
 		local story = createFusionStory(instance)
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 		expect(instance.Parent).toBe(container)
@@ -148,7 +148,7 @@ describe("Fusion 0.3.0", function()
 		end)
 
 		expect(function()
-			render(container, story)
+			mountStory(container, story)
 		end).toThrow("fusion story blew up")
 
 		expect(#container:GetChildren()).toBe(0)
@@ -170,7 +170,7 @@ describe("Fusion 0.3.0", function()
 			end
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		local mapped = container:FindFirstChild("Mapped")
 		assert(mapped, "no mapped element found")
@@ -202,7 +202,7 @@ describe("Fusion 0.3.0", function()
 			return table.clone(storyDefinition :: LoadedStory<unknown>)
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(applications).toBe(1)
 
@@ -234,7 +234,7 @@ describe("Fusion 0.3.0", function()
 			return mapped
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		local label = container:FindFirstChildWhichIsA("TextLabel")
 		assert(label, "no TextLabel found")
@@ -277,7 +277,7 @@ describe("Fusion 0.2.0", function()
 	test("render a Fusion component", function()
 		local story = createFusionStory(TextStory)
 
-		render(container, story)
+		mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 		expect(container:FindFirstChildWhichIsA("TextLabel")).toBeDefined()
@@ -285,7 +285,7 @@ describe("Fusion 0.2.0", function()
 
 	test("unmount a Fusion component", function()
 		local story = createFusionStory(TextStory)
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 
@@ -301,7 +301,7 @@ describe("Fusion 0.2.0", function()
 			isDisabled = true,
 		} :: StoryControlsSchema
 
-		render(container, story)
+		mountStory(container, story)
 
 		local element = container:FindFirstChildWhichIsA("TextButton")
 		assert(element, "no element found")
@@ -317,7 +317,7 @@ describe("Fusion 0.2.0", function()
 			isDisabled = true,
 		} :: StoryControlsSchema
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 
@@ -348,7 +348,7 @@ describe("Fusion 0.2.0", function()
 		})
 		local story = createFusionStory(instance)
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(#container:GetChildren()).toBe(1)
 		expect(instance.Parent).toBe(container)
@@ -365,7 +365,7 @@ describe("Fusion 0.2.0", function()
 		end)
 
 		expect(function()
-			render(container, story)
+			mountStory(container, story)
 		end).toThrow("fusion story blew up")
 
 		expect(#container:GetChildren()).toBe(0)
@@ -383,7 +383,7 @@ describe("Fusion 0.2.0", function()
 			end
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		expect(container:FindFirstChild("Mapped")).toBeDefined()
 	end)
@@ -402,7 +402,7 @@ describe("Fusion 0.2.0", function()
 			return table.clone(storyDefinition :: LoadedStory<unknown>)
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		expect(applications).toBe(1)
 
@@ -434,7 +434,7 @@ describe("Fusion 0.2.0", function()
 			return mapped
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		local label = container:FindFirstChildWhichIsA("TextLabel")
 		assert(label, "no TextLabel found")

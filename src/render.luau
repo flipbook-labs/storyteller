@@ -1,136 +1,21 @@
-local Sift = require("@pkg/Sift")
-
-local createRendererForStory = require("@root/createRendererForStory")
-local hydrateControls = require("@root/controls/hydrateControls")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 type LoadedStory<T> = types.LoadedStory<T>
-type StoryControls = types.StoryControls
-type StoryControlsSchema = types.StoryControlsSchema
-type StoryProps = types.StoryProps
-type ReservedStoryProps = types.ReservedStoryProps
 type ExtraStoryProps = types.ExtraStoryProps
-type StoryRenderer<T> = types.StoryRenderer<T>
-type RenderLifecycle = types.RenderLifecycle
+type MountedStory = types.MountedStory
 
 --[=[
-	Render a Story to an [Instance] in the [DataModel].
-
-	After discovering, validating, and loading Story modules, rendering them is
-	the final step to getting stories visually presented to the user.
-
-	This function handles the lifecycle of mounting, updating, and unmounting
-	the Story. On each update, controls can be passed down to the story for
-	live-reloading from user interaction.
-
-	**Usage:**
-
-	```lua
-	local ModuleLoader = require("@pkg/ModuleLoader")
-	local Storyteller = require("@pkg/Storyteller")
-
-	-- At least one `.storybook` module must be present
-	local storybookModules = Storyteller.findStorybookModules(game)
-	assert(#storybookModules > 0, "no Storybook modules found")
-
-	local storybook
-	pcall(function()
-		storybook = Storyteller.loadStorybookModule(storybookModules[1])
-	end)
-
-	if storybook then
-		-- At least one `.story` module must be a descendant of the Instances in
-		-- a Storybook's `storyRoots` array
-		local storyModules = Storyteller.findStoryModulesForStorybook(storybook)
-		assert(#storyModules > 0, "no Story modules found")
-
-		local story
-		pcall(function()
-			story = Storyteller.loadStoryModule(storyModules[1], storybook)
-		end)
-
-		if story then
-			-- Finally, render the story to a container of your choosing
-			local lifecycle = Storyteller.render(container, story)
-
-			print(container:GetChildren())
-
-			lifecycle.unmount()
-
-			print(container:GetChildren())
-		end
-	end
-	```
+	Mounts a Story into an [Instance]. Pass `initialExtraProps` as
+	`{ extraProps = initialExtraProps }` when migrating to `mountStory`.
 
 	@tag Rendering
 	@within Storyteller
+	@deprecated v1.20.0 -- Use `mountStory` instead.
 ]=]
-local function render<T>(container: Instance, story: LoadedStory<T>, initialExtraProps: ExtraStoryProps?): RenderLifecycle
-	local renderer = createRendererForStory(story)
-
-	local prevProps: StoryProps?
-
-	local function createStoryProps(controls: StoryControls?, extraProps: ExtraStoryProps?): StoryProps
-		local hydratedControls = if story.controls
-			then hydrateControls(story.controls, if controls then controls else {})
-			else {}
-
-		local reservedStoryProps: ReservedStoryProps = {
-			container = container,
-			story = story,
-			controls = hydratedControls,
-		}
-
-		local props = Sift.Dictionary.join({
-			--[[
-				DEPRECATED: Use `colorMode`, which hosts supply as an extra prop.
-				Stories that still read `theme` get this fixed value when the host
-				does not supply one. `colorMode` has no placeholder, so a story can
-				tell when the host leaves it unset.
-			]]
-			theme = "Dark",
-		}, extraProps, story.props, reservedStoryProps) :: StoryProps
-
-		if renderer.transformProps then
-			props = renderer.transformProps(props, prevProps)
-		end
-
-		return props
-	end
-
-	local function renderOnce(controls: StoryControls?, extraProps: ExtraStoryProps?)
-		local props = createStoryProps(controls, extraProps)
-
-		if not renderer.shouldUpdate or renderer.shouldUpdate(props, prevProps) then
-			renderer.mount(container, story, props)
-		end
-
-		prevProps = props
-	end
-
-	local function update(controls: StoryControls?, extraProps: ExtraStoryProps?)
-		if renderer.update then
-			local props = createStoryProps(controls, extraProps)
-			renderer.update(props, prevProps)
-			prevProps = props
-		else
-			renderOnce(controls, extraProps)
-		end
-	end
-
-	local function unmount()
-		if renderer.unmount then
-			renderer.unmount()
-		end
-		container:ClearAllChildren()
-	end
-
-	renderOnce(nil, initialExtraProps)
-
-	return {
-		update = update,
-		unmount = unmount,
-	}
+@deprecated
+local function render<T>(container: Instance, story: LoadedStory<T>, initialExtraProps: ExtraStoryProps?): MountedStory
+	return mountStory(container, story, if initialExtraProps then { extraProps = initialExtraProps } else nil)
 end
 
 return render

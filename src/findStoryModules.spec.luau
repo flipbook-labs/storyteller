@@ -1,6 +1,7 @@
 local JestGlobals = require("@pkg/JestGlobals")
 
 local findStoryModules = require("./findStoryModules")
+local types = require("@root/types")
 
 local beforeEach = JestGlobals.beforeEach
 local expect = JestGlobals.expect
@@ -12,7 +13,7 @@ beforeEach(function()
 	container = Instance.new("Folder")
 end)
 
-test("find all story modules under a parent", function()
+test("find all story modules for a storybook", function()
 	local storyModule = Instance.new("ModuleScript")
 	storyModule.Name = "Sample.story"
 	storyModule.Parent = container
@@ -24,7 +25,13 @@ test("find all story modules under a parent", function()
 		container = folder
 	end
 
-	expect(findStoryModules(container)).toEqual({
-		storyModule,
-	})
+	local storybook: types.LoadedStorybook = {
+		name = "Storybook",
+		source = Instance.new("ModuleScript"),
+		storyRoots = {
+			container,
+		},
+	}
+
+	expect(findStoryModules(storybook)).toEqual({ storyModule })
 end)

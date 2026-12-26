@@ -156,3 +156,58 @@ test("exports generic list controls and authoring types that preserve options", 
 	expect(singleStory.journeys).toBe(journeys)
 	expect((storyModule :: Storyteller.StoryGroup).stories).toEqual({ defaultStory, noCleanupStory })
 end)
+
+test("exports host discovery, loading, and mounting APIs", function()
+	local initialControls: Storyteller.StoryControls = {
+		label = "Initial",
+	}
+	local options: Storyteller.MountStoryOptions = {
+		controls = initialControls,
+		extraProps = {
+			colorMode = "Light",
+		},
+	}
+
+	local root = Instance.new("Folder")
+	local storyModule = Instance.new("ModuleScript")
+	storyModule.Name = "Sample.story"
+	storyModule.Source = [[
+		return {
+			controls = {
+				label = "Default",
+			},
+			story = function(props)
+				local label = Instance.new("TextLabel")
+				label.Text = `{props.controls.label}:{props.colorMode}`
+				return label
+			end,
+		}
+	]]
+	storyModule.Parent = root
+
+	local storybook: Storyteller.LoadedStorybook = {
+		name = "Sample",
+		source = Instance.new("ModuleScript"),
+		storyRoots = { root },
+	}
+
+	local storyModules = Storyteller.findStoryModules(storybook)
+	expect(storyModules).toEqual({ storyModule })
+
+	local stories = Storyteller.loadStories(storyModules[1], storybook)
+	expect(#stories).toBe(1)
+
+	local container = Instance.new("Folder")
+	local mounted: Storyteller.MountedStory = Storyteller.mountStory(container, stories[1], options)
+	local legacyTyped: Storyteller.RenderLifecycle = mounted
+
+	local textLabel = container:FindFirstChildWhichIsA("TextLabel")
+	assert(textLabel, "story did not render a TextLabel")
+	expect(textLabel.Text).toBe("Initial:Light")
+
+	legacyTyped.unmount()
+	expect(#container:GetChildren()).toBe(0)
+
+	container:Destroy()
+	root:Destroy()
+end)

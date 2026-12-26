@@ -30,6 +30,11 @@ export type StudioTheme = types.StudioTheme
 export type ExtraStoryProps = types.ExtraStoryProps
 export type StoryJourneys = types.StoryJourneys
 export type StoryPackages = types.StoryPackages
+export type MountStoryOptions = types.MountStoryOptions
+export type MountedStory = types.MountedStory
+--[[
+	@deprecated v1.20.0 -- Use `MountedStory` instead.
+]]
 export type RenderLifecycle = types.RenderLifecycle
 export type Story<T = unknown, Controls = DefaultStoryControls> = types.Story<T, Controls>
 export type StoryEntry<T = unknown, Controls = DefaultStoryControls> = types.StoryEntry<T, Controls>
@@ -80,6 +85,7 @@ return {
 
 	-- Discovery
 	findStorybookModules = require("@self/findStorybookModules"),
+	findStoryModules = require("@self/findStoryModules"),
 	findStoryModulesForStorybook = require("@self/findStoryModulesForStorybook"),
 	findOrphanedStoryModules = require("@self/findOrphanedStoryModules"),
 
@@ -93,11 +99,13 @@ return {
 	requestStoryModule = require("@self/requestStoryModule"),
 
 	-- Module loading
+	loadStories = require("@self/loadStories"),
 	loadStoriesFromModule = require("@self/loadStoriesFromModule"),
 	loadStoryModule = require("@self/loadStoryModule"),
 	loadStorybookModule = require("@self/loadStorybookModule"),
 
 	-- Rendering
+	mountStory = require("@self/mountStory"),
 	render = require("@self/render"),
 
 	-- React
