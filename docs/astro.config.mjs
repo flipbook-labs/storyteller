@@ -57,9 +57,10 @@ export default defineConfig({
     starlight({
       title: "Storyteller",
       description: "Discovery and rendering of UI stories in Roblox.",
-      favicon: "/img/favicon.ico",
+      favicon: "/favicon.svg",
       logo: {
-        src: "./src/assets/icon.png",
+        light: "./src/assets/logo-light.svg",
+        dark: "./src/assets/logo-dark.svg",
         alt: "Storyteller",
       },
       social: [
@@ -79,6 +80,7 @@ export default defineConfig({
       },
       customCss: ["./src/styles/custom.css"],
       sidebar: [
+        { label: "Introduction", slug: "" },
         {
           label: "Reference",
           items: [{ label: "Story Format", slug: "reference/story-format" }],

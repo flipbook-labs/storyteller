@@ -1,15 +1,15 @@
 /* Storyteller Starlight theme refinements and API reference layout styles */
 
 :root {
-  --sl-accent-low: #172554;
-  --sl-accent: #3b82f6;
-  --sl-accent-high: #bfdbfe;
+  --sl-accent-low: #2e1065;
+  --sl-accent: #8b5cf6;
+  --sl-accent-high: #ddd6fe;
 }
 
 :root[data-theme="light"] {
-  --sl-accent-low: #dbeafe;
-  --sl-accent: #2563eb;
-  --sl-accent-high: #1e3a8a;
+  --sl-accent-low: #ede9fe;
+  --sl-accent: #7c3aed;
+  --sl-accent-high: #4c1d95;
 }
 
 .api-meta-bar {
