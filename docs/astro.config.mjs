@@ -80,7 +80,7 @@ export default defineConfig({
       },
       customCss: ["./src/styles/custom.css"],
       sidebar: [
-        { label: "Introduction", slug: "" },
+        { label: "Introduction", link: "/" },
         {
           label: "Reference",
           items: [{ label: "Story Format", slug: "reference/story-format" }],
