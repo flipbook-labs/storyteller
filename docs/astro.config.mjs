@@ -79,6 +79,9 @@ export default defineConfig({
         baseUrl: "https://github.com/flipbook-labs/storyteller/edit/main/docs/",
       },
       customCss: ["./src/styles/custom.css"],
+      components: {
+        SocialIcons: "./src/components/SocialIcons.astro",
+      },
       sidebar: [
         { label: "Introduction", link: "/" },
         {
