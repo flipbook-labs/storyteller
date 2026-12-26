@@ -673,4 +673,34 @@ test.suite("diffApiSurfaces practical semver rules", function(suite)
 		assert.eq(report.changes[1].severity, Severity.Breaking)
 		assert.eq(report.changes[2].severity, Severity.Breaking)
 	end)
+
+	suite:case("marks narrowing array or indexer access on a parameter as non-breaking", function()
+		local base = makeSurface("v1.17.0", {
+			consume = "(names: { string }, scores: { [string]: number }) -> ()",
+		}, {})
+		local head = makeSurface("HEAD", {
+			consume = "(names: { read string }, scores: { read [string]: number }) -> ()",
+		}, {})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.hasBreakingChanges, false)
+		assert.eq(#report.changes, 2)
+		assert.eq(report.changes[1].severity, Severity.NonBreaking)
+		assert.eq(report.changes[2].severity, Severity.NonBreaking)
+	end)
+
+	suite:case("marks removing a fixed callback return into an incompatible variadic tail as breaking", function()
+		local base = makeSurface("v1.17.0", {
+			subscribe = "(callback: () -> (string, ...number)) -> ()",
+		}, {})
+		local head = makeSurface("HEAD", {
+			subscribe = "(callback: () -> ...number) -> ()",
+		}, {})
+
+		local report = diffApiSurfaces(base, head)
+
+		assert.eq(report.hasBreakingChanges, true)
+		assert.eq(report.recommendedBump, BumpKind.Major)
+	end)
 end)

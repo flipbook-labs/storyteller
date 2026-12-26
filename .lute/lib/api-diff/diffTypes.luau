@@ -163,6 +163,17 @@ local function diffGenerics(
 	end
 end
 
+local function classifyAccessChange(
+	beforeAccess: string?,
+	afterAccess: string?,
+	variance: types.Variance
+): types.Severity
+	if variance == Variance.Contravariant then
+		return if beforeAccess == nil and afterAccess ~= nil then Severity.NonBreaking else Severity.Breaking
+	end
+	return if afterAccess == nil then Severity.NonBreaking else Severity.Breaking
+end
+
 local function diffTables(
 	before: types.TypeExpr,
 	after: types.TypeExpr,
@@ -191,7 +202,7 @@ local function diffTables(
 			)
 		else
 			if oldProp.access ~= newProp.access then
-				local severity = if newProp.access ~= nil then Severity.Breaking else Severity.NonBreaking
+				local severity = classifyAccessChange(oldProp.access, newProp.access, variance)
 				pushChange(
 					changes,
 					exportKind,
@@ -254,7 +265,7 @@ local function diffTables(
 		)
 	elseif before.indexer and after.indexer then
 		if before.indexer.access ~= after.indexer.access then
-			local severity = if after.indexer.access ~= nil then Severity.Breaking else Severity.NonBreaking
+			local severity = classifyAccessChange(before.indexer.access, after.indexer.access, variance)
 			pushChange(
 				changes,
 				exportKind,
@@ -360,18 +371,40 @@ local function diffReturnPacks(
 		then afterPack.types
 		else {}
 
+	local beforeTail = getPackTail(beforePack)
+	local afterTail = getPackTail(afterPack)
+
 	if #afterTypes < #beforeTypes then
-		local severity = if variance == Variance.Contravariant then Severity.NonBreaking else Severity.Breaking
-		pushChange(
-			changes,
-			exportKind,
-			ChangeKind.Removed,
-			severity,
-			`{path}()`,
-			`Return value count decreased from {#beforeTypes} to {#afterTypes}`,
-			nil,
-			nil
-		)
+		if variance == Variance.Contravariant and afterTail then
+			for index = #afterTypes + 1, #beforeTypes do
+				if afterTail.tag == TypePackTag.Variadic and afterTail.type then
+					diffTypeExprs(beforeTypes[index], afterTail.type, variance, exportKind, `{path}()#{index}`, changes)
+				else
+					pushChange(
+						changes,
+						exportKind,
+						ChangeKind.Removed,
+						Severity.Breaking,
+						`{path}()#{index}`,
+						`Removed fixed return value #{index} into {formatPackTail(afterTail)}`,
+						formatType(beforeTypes[index]),
+						formatPackTail(afterTail)
+					)
+				end
+			end
+		else
+			local severity = if variance == Variance.Contravariant then Severity.NonBreaking else Severity.Breaking
+			pushChange(
+				changes,
+				exportKind,
+				ChangeKind.Removed,
+				severity,
+				`{path}()`,
+				`Return value count decreased from {#beforeTypes} to {#afterTypes}`,
+				nil,
+				nil
+			)
+		end
 	end
 
 	local sharedCount = math.min(#beforeTypes, #afterTypes)
@@ -397,7 +430,7 @@ local function diffReturnPacks(
 		)
 	end
 
-	diffPackTails(getPackTail(beforePack), getPackTail(afterPack), variance, exportKind, `{path}()...`, changes)
+	diffPackTails(beforeTail, afterTail, variance, exportKind, `{path}()...`, changes)
 end
 
 local function diffFunctions(
@@ -601,7 +634,7 @@ diffTypeExprs = function(
 
 	if before.tag == TypeTag.Array and after.tag == TypeTag.Array and before.inner and after.inner then
 		if before.access ~= after.access then
-			local severity = if after.access ~= nil then Severity.Breaking else Severity.NonBreaking
+			local severity = classifyAccessChange(before.access, after.access, variance)
 			pushChange(
 				changes,
 				exportKind,
