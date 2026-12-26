@@ -10,11 +10,11 @@ local test = JestGlobals.test
 
 local containers: { Instance } = {}
 
-local function createFolder(name: string, parent: Instance?): Folder
+local function createFolder(name: string, parent: Instance?): Instance
 	local folder = new("Folder", {
 		Name = name,
 		Parent = parent,
-	}) :: Folder
+	})
 	table.insert(containers, folder)
 	return folder
 end
