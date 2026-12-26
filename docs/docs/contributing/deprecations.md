@@ -40,12 +40,12 @@ When renaming an exported function, give the old name its own forwarding wrapper
 
 ### Types and runtime behaviors
 
-Luau's `@deprecated` attribute applies only to functions. For deprecated exported types or runtime behaviors, such as a fallback prop default, place a Moonwave-format `@deprecated` comment directly above the type or behavior and name the replacement:
+Luau's `@deprecated` attribute applies only to functions. For deprecated exported types or runtime behaviors, such as a fallback prop default, place a plain `--[[ ... ]]` comment with Moonwave's `@deprecated` tag directly above the type or behavior and name the replacement. Avoid `--[=[ ... ]=]` without an explicit `@type` tag, because Moonwave treats `--[=[` blocks as doc entries and fails extraction when no kind tag is present:
 
 ```luau
---[=[
+--[[
 	@deprecated v1.20.0 -- Use `MountedStory` instead.
-]=]
+]]
 export type RenderLifecycle = MountedStory
 ```
 
