@@ -117,6 +117,7 @@ The only required member of a Story definition is the `story` property.
 | `controls`   | `{ [string]: any }?`            | Controls allow for on-the-fly configuration of your rendered UI. Read more about how to define and use controls [here](https://flipbook-labs.github.io/flipbook/docs/creating-stories/controls).                                            |
 | `packages`   | `{ [string]: any }?`            | An optional dictionary used for supplying the Story with the packages to use when rendering. The Story inherits the packages defined by the Storybook, so this is mostly used in cases where Story needs to deviate from the usual renderer |
 | `props`      | `{ [string]: any }?`            | Static properties merged into `StoryProps` when the Story renders.                                                                                                                                                                          |
+| `journeys`   | `{ [string]: unknown }?`        | An optional dictionary of named journeys for hosts such as Flipbook to run against the Story.                                                                                                                                               |
 
 The type of the `story` property is dependent on what kind of Story is being rendered. Storyteller does not prescribe one particular way of writing Stories, or even a particular UI library that must be used.
 
@@ -155,7 +156,7 @@ return {
 }
 ```
 
-Module-level `summary`, `controls`, `packages`, and `props` values become defaults for each Story. A Story can override individual values, and dictionary fields are merged with the module defaults.
+Module-level `summary`, `controls`, `packages`, `props`, and `journeys` values become defaults for each Story. A Story can override individual values, and dictionary fields are merged with the module defaults.
 
 Each Story should declare a stable `id`. When it is omitted, Storyteller uses the Story name, the dictionary key, or the array position. Duplicate IDs and modules that define both `story` and `stories` are rejected.
 

@@ -34,6 +34,7 @@ type NormalizedStory = {
 	controls: UnknownDict?,
 	packages: UnknownDict?,
 	props: UnknownDict?,
+	journeys: UnknownDict?,
 	--[[
 		Every field the Story source defines, copied onto the loaded Story so
 		Storybook middleware such as `mapDefinition` can read custom fields.
@@ -101,6 +102,7 @@ local function inheritDefaults(
 		-- supported and does not depend on `legacyPassthroughFields`.
 		packages = mergeOrNil(defaults and defaults.packages, entry.packages) or migrateLegacyPackages(source),
 		props = mergeOrNil(defaults and defaults.props, entry.props),
+		journeys = mergeOrNil(defaults and defaults.journeys, entry.journeys),
 		-- Legacy package fields stay out of the passthrough, because they point
 		-- at library tables that Charm would freeze outside `packages`.
 		legacyPassthroughFields = Sift.Dictionary.removeKeys(source, table.unpack(constants.LEGACY_PACKAGE_FIELDS)),
@@ -285,6 +287,7 @@ local function loadStoryModuleData<T>(
 			summary = normalizedStory.summary,
 			controls = controls,
 			props = normalizedStory.props,
+			journeys = normalizedStory.journeys,
 		}
 		table.insert(
 			loadedStories,

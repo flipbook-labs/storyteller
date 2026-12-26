@@ -85,6 +85,9 @@ test("exports generic list controls and authoring types that preserve options", 
 	local extraProps: Storyteller.ExtraStoryProps = {
 		colorMode = "Dark",
 	}
+	local journeys: Storyteller.StoryJourneys = {
+		smoke = function() end,
+	}
 	local renderedSummary = ""
 	local singleStory: Storyteller.Story<unknown, ButtonControls> = {
 		controls = {
@@ -92,6 +95,7 @@ test("exports generic list controls and authoring types that preserve options", 
 			count = 1,
 		},
 		props = extraProps,
+		journeys = journeys,
 		story = function(target: Instance, props: Storyteller.StoryProps<ButtonControls>)
 			local theme: Storyteller.StudioTheme = props.colorMode or props.themeName or "Light"
 			renderedSummary =
@@ -131,11 +135,15 @@ test("exports generic list controls and authoring types that preserve options", 
 			label = "Hello",
 			select = selectControl,
 		},
+		journeys = {
+			smoke = function() end,
+		},
 		story = function(props)
 			return `{props.container.Name}:{props.controls.label}`
 		end,
 	}
 	local storyGroup: Storyteller.StoryGroup = {
+		journeys = journeys,
 		stories = {
 			defaultStory,
 			noCleanupStory,
@@ -145,5 +153,6 @@ test("exports generic list controls and authoring types that preserve options", 
 
 	expect(renderedSummary).toBe("Target:Container:HELLO:2:Dark")
 	expect(singleStory.props).toBe(extraProps)
+	expect(singleStory.journeys).toBe(journeys)
 	expect((storyModule :: Storyteller.StoryGroup).stories).toEqual({ defaultStory, noCleanupStory })
 end)
