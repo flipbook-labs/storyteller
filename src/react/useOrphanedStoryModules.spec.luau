@@ -34,7 +34,7 @@ end
 beforeEach(function()
 	container = Instance.new("Folder")
 
-	store = StorytellerStore.new(container)
+	store = StorytellerStore.new({ container })
 end)
 
 afterEach(function()
