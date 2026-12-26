@@ -6,11 +6,11 @@ local process = require("@std/process")
 
 local logger = require("@repo/.lute/lib/logger")
 local project = require("@repo/project")
+local pruneProdBuild = require("@repo/.lute/lib/pruneProdBuild")
 local stageWallyPackage = require("@repo/.lute/lib/stageWallyPackage")
 
 local copyInto = FlipbookBatteries.copyInto
 local dotenv = FlipbookBatteries.dotenv
-local find = FlipbookBatteries.find
 local rmdir = FlipbookBatteries.rmdir
 local run = FlipbookBatteries.run
 local watch = FlipbookBatteries.watch
@@ -41,13 +41,6 @@ assert(channel == "dev" or channel == "prod", `bad value for channel (must be on
 
 local output = args:get("output")
 assert(typeof(output) == "string", `bad value for output (string expected, got {typeof(output)})`)
-
-local PRUNED_FILE_PATTERNS = {
-	"%.spec%.luau",
-	"%.story%.luau",
-	"%.storybook%.luau",
-	"jest%.config%.luau",
-}
 
 local function buildWallyPackage()
 	logger.debug("packaging for Wally")
@@ -122,17 +115,8 @@ local function build()
 	})
 
 	if channel == "prod" then
-		logger.debug("pruning test and story files from the prod build")
-		rmdir(`{project.BUILD_PATH}/test-utils`)
-		rmdir(`{project.BUILD_PATH}/e2e`)
-		rmdir(`{project.BUILD_PATH}/user-journeys`)
-
-		for _, prunedFilePattern in PRUNED_FILE_PATTERNS do
-			local prunedFiles = find(project.BUILD_PATH, prunedFilePattern)
-			for _, specFile in prunedFiles do
-				fs.remove(specFile)
-			end
-		end
+		logger.debug("pruning test, story, and benchmark files from the prod build")
+		pruneProdBuild(project.BUILD_PATH)
 	end
 
 	run("rojo", { "build", "-o", output })
