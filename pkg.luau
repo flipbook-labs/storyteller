@@ -1,7 +1,7 @@
 return {
 	package = {
 		name = "Storyteller",
-		version = "1.19.0",
+		version = "1.19.1",
 		files = {
 			"/src/**",
 			"!/src/e2e/**",
