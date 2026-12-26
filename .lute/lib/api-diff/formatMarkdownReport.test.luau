@@ -105,85 +105,93 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 		assert.strContains(markdown, "**1 removed export**\n\n```luau\nload: () -> ()\n```")
 	end)
 
-	suite:case("calls out exports that can't be checked anymore", function()
-		local markdown = formatMarkdownReport(makeReport({}, {
-			{
-				exportKind = ExportKind.Value,
-				name = "render",
-			},
-		}))
-
-		assert.strContains(markdown, "> [!WARNING]")
-		assert.strContains(markdown, "1 export can't be checked anymore:** `render`")
-	end)
-
 	suite:case(
-		"surfaces breaking type changes in their own warning section without recommending a major bump",
+		"surfaces exports that can't be checked anymore uncollapsed near the bottom without admonitions",
 		function()
-			local report: types.ApiDiffReport = {
-				schemaVersion = 1,
-				baselineRef = "v1.17.0",
-				currentRef = "HEAD",
-				entryModule = "src/init.luau",
-				recommendedBump = BumpKind.Minor,
-				hasBreakingChanges = false,
-				hasBreakingTypeChanges = true,
-				changes = {
-					{
-						exportKind = ExportKind.Type,
-						changeKind = ChangeKind.Modified,
-						severity = Severity.Breaking,
-						path = "Story.controls",
-						message = "Property became required",
-						before = "StoryControlsSchema?",
-						after = "StoryControlsSchema",
-					},
-					{
-						exportKind = ExportKind.Type,
-						changeKind = ChangeKind.Removed,
-						severity = Severity.Breaking,
-						path = "LegacyStory",
-						message = 'Removed exported type "LegacyStory"',
-						before = "{ name: string }",
-						declaration = "export type LegacyStory = { name: string }",
-					},
-					{
-						exportKind = ExportKind.Value,
-						changeKind = ChangeKind.Added,
-						severity = Severity.Additive,
-						path = "loadStories",
-						message = "Added value export",
-						after = "(module: ModuleScript) -> ()",
-					},
+			local markdown = formatMarkdownReport(makeReport({ loadChange }, {
+				{
+					exportKind = ExportKind.Value,
+					name = "render",
 				},
-				noLongerResolved = {},
-				warnings = {
-					{
-						exportName = "dynamicExport",
-						message = "Could not resolve dynamic export type",
-					},
-				},
-			}
+			}))
 
-			local markdown = formatMarkdownReport(report)
-
-			assert.strContains(markdown, "2 breaking type changes, 1 compatible change")
-			assert.strContains(markdown, "> [!WARNING]")
 			assert.eq(markdown:find("> [!CAUTION]", 1, true), nil)
-			assert.strContains(markdown, "needs a **minor** version bump")
-			assert.strContains(markdown, "### ⚠️ Breaking type changes")
-			assert.eq(markdown:find("### 💥 Breaking changes", 1, true), nil)
-			assert.strContains(markdown, "Story.controls")
-			assert.strContains(
-				markdown,
-				"**1 removed type export**\n\n```luau\nexport type LegacyStory = { name: string }\n```"
-			)
-			assert.strContains(markdown, "1 compatible change")
-			assert.strContains(markdown, "loadStories")
-			assert.strContains(markdown, "couldn't be compared")
-			assert.strContains(markdown, "dynamicExport")
+			assert.eq(markdown:find("> [!WARNING]", 1, true), nil)
+			assert.eq(markdown:find("🙈", 1, true), nil)
+			assert.strContains(markdown, "### 🔍 Exports that can't be checked anymore")
+			assert.strContains(markdown, "`render` resolved in `v1.17.0` but couldn't be resolved in `abc1234`")
+
+			local breakingAt = markdown:find("### 💥 Breaking changes", 1, true)
+			local uncheckedAt = markdown:find("### 🔍 Exports that can't be checked anymore", 1, true)
+			assert.that(breakingAt ~= nil and uncheckedAt ~= nil and uncheckedAt > breakingAt)
 		end
 	)
+
+	suite:case("surfaces breaking type changes without prescriptive bump admonitions", function()
+		local report: types.ApiDiffReport = {
+			schemaVersion = 1,
+			baselineRef = "v1.17.0",
+			currentRef = "HEAD",
+			entryModule = "src/init.luau",
+			recommendedBump = BumpKind.Minor,
+			hasBreakingChanges = false,
+			hasBreakingTypeChanges = true,
+			changes = {
+				{
+					exportKind = ExportKind.Type,
+					changeKind = ChangeKind.Modified,
+					severity = Severity.Breaking,
+					path = "Story.controls",
+					message = "Property became required",
+					before = "StoryControlsSchema?",
+					after = "StoryControlsSchema",
+				},
+				{
+					exportKind = ExportKind.Type,
+					changeKind = ChangeKind.Removed,
+					severity = Severity.Breaking,
+					path = "LegacyStory",
+					message = 'Removed exported type "LegacyStory"',
+					before = "{ name: string }",
+					declaration = "export type LegacyStory = { name: string }",
+				},
+				{
+					exportKind = ExportKind.Value,
+					changeKind = ChangeKind.Added,
+					severity = Severity.Additive,
+					path = "loadStories",
+					message = "Added value export",
+					after = "(module: ModuleScript) -> ()",
+				},
+			},
+			noLongerResolved = {},
+			warnings = {
+				{
+					exportName = "dynamicExport",
+					message = "Could not resolve dynamic export type",
+				},
+			},
+		}
+
+		local markdown = formatMarkdownReport(report)
+
+		assert.strContains(markdown, "2 breaking type changes, 1 compatible change")
+		assert.eq(markdown:find("> [!CAUTION]", 1, true), nil)
+		assert.eq(markdown:find("> [!WARNING]", 1, true), nil)
+		assert.eq(markdown:find("> [!TIP]", 1, true), nil)
+		assert.eq(markdown:find("version bump", 1, true), nil)
+		assert.strContains(markdown, "### ⚠️ Breaking type changes")
+		assert.eq(markdown:find("### 💥 Breaking changes", 1, true), nil)
+		assert.strContains(markdown, "Story.controls")
+		assert.strContains(
+			markdown,
+			"**1 removed type export**\n\n```luau\nexport type LegacyStory = { name: string }\n```"
+		)
+		assert.strContains(markdown, "1 compatible change")
+		assert.strContains(markdown, "loadStories")
+		assert.strContains(markdown, "couldn't be compared")
+		assert.strContains(markdown, "dynamicExport")
+	end)
 
 	suite:case("separates breaking value changes from breaking type changes when both exist", function()
 		local typeChange: types.ApiChange = {
@@ -199,8 +207,8 @@ test.suite("formatMarkdownReport and serializeJson", function(suite)
 		local markdown = formatMarkdownReport(makeReport({ loadChange, typeChange, newExport }))
 
 		assert.strContains(markdown, "1 breaking change, 1 breaking type change, 1 compatible change")
-		assert.strContains(markdown, "> [!CAUTION]")
-		assert.strContains(markdown, "needs a **major** version bump")
+		assert.eq(markdown:find("> [!CAUTION]", 1, true), nil)
+		assert.eq(markdown:find("version bump", 1, true), nil)
 		assert.strContains(markdown, "### 💥 Breaking changes")
 		assert.strContains(markdown, "### ⚠️ Breaking type changes")
 		assert.strContains(markdown, "load(id)")

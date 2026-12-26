@@ -1,7 +1,6 @@
 local enums = require("./enums")
 local types = require("./types")
 
-local BumpKind = enums.BumpKind
 local ChangeKind = enums.ChangeKind
 local ExportKind = enums.ExportKind
 local Severity = enums.Severity
@@ -186,34 +185,6 @@ local function formatMarkdownReport(report: types.ApiDiffReport, options: Option
 	}
 
 	if hasBreaking then
-		table.insert(
-			blocks,
-			`> [!CAUTION]\n> 💥 **{pluralize(breakingCount, "breaking change")}.** Releasing this needs a **{report.recommendedBump:lower()}** version bump.`
-		)
-	elseif hasBreakingTypes then
-		table.insert(
-			blocks,
-			`> [!WARNING]\n> ⚠️ **{pluralize(breakingTypeCount, "breaking type change")}.** Breaking type changes don't require a major bump. Releasing this needs a **{report.recommendedBump:lower()}** version bump.`
-		)
-	elseif report.recommendedBump ~= BumpKind.None then
-		table.insert(
-			blocks,
-			`> [!TIP]\n> ✅ **No breaking changes found.** Releasing this needs a **{report.recommendedBump:lower()}** version bump.`
-		)
-	end
-
-	if #report.noLongerResolved > 0 then
-		local names: { string } = {}
-		for _, export in report.noLongerResolved do
-			table.insert(names, `\`{export.name}\``)
-		end
-		table.insert(
-			blocks,
-			`> [!WARNING]\n> 🙈 **{pluralize(#names, "export")} can't be checked anymore:** {table.concat(names, ", ")}. The type was clear in \`{report.baselineRef}\` but isn't now, so a breaking change could be hiding there.`
-		)
-	end
-
-	if hasBreaking then
 		table.insert(blocks, "### 💥 Breaking changes")
 		if #breaking > 0 then
 			table.insert(blocks, formatChangeTable(report, breaking))
@@ -257,11 +228,22 @@ local function formatMarkdownReport(report: types.ApiDiffReport, options: Option
 			)
 		)
 	end
+	if #report.noLongerResolved > 0 then
+		local names: { string } = {}
+		for _, export in report.noLongerResolved do
+			table.insert(names, `\`{export.name}\``)
+		end
+		table.insert(blocks, "### 🔍 Exports that can't be checked anymore")
+		table.insert(
+			blocks,
+			`{table.concat(names, ", ")} resolved in \`{report.baselineRef}\` but couldn't be resolved in \`{report.currentRef}\`, so changes to them couldn't be checked.`
+		)
+	end
 	if #report.warnings > 0 then
 		table.insert(
 			blocks,
 			formatDetails(
-				"🙈 <b>Exports that couldn't be compared</b>",
+				"🔍 <b>Exports that couldn't be compared</b>",
 				formatWarningTable(report.warnings),
 				#report.changes == 0
 			)
