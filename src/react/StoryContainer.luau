@@ -13,6 +13,15 @@ type MountedStory = types.MountedStory
 type StoryControls = types.StoryControls
 type ExtraStoryProps = types.ExtraStoryProps
 
+--[=[
+	Renders a Story inside a React `Frame` and manages its mount, update, and
+	unmount lifecycle.
+
+	@deprecated v1.20.0 -- Use `mountStory` instead.
+	@tag React
+	@within Storyteller
+]=]
+@deprecated
 local function StoryContainer(props: {
 	story: LoadedStory<unknown>,
 	controls: StoryControls?,

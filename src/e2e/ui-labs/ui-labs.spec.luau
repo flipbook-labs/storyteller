@@ -4,7 +4,7 @@ local JestGlobals = require("@pkg/JestGlobals")
 
 local ControlTypes = require("@root/controls/ControlTypes")
 local findStoryModules = require("@root/findStoryModules")
-local loadStoryModule = require("@root/loadStoryModule")
+local loadStories = require("@root/loadStories")
 local loadStorybookModule = require("@root/loadStorybookModule")
 local mountStory = require("@root/mountStory")
 local types = require("@root/types")
@@ -190,7 +190,7 @@ local function getRenderedText(container: Instance): string
 end
 
 local function runCase(storyModule: ModuleScript, case: Case)
-	local story = loadStoryModule(storyModule, storybook)
+	local story = loadStories(storyModule, storybook)[1]
 	local container = Instance.new("Folder")
 	local mounted = mountStory(container, story)
 
