@@ -3,6 +3,8 @@
 return {
 	SOURCE_PATH = "src",
 	BUILD_PATH = "dist",
+	WALLY_BUILD_PATH = ".build/wally",
+	WALLY_STAGING_PATH = ".build/wally-staging",
 	PACKAGES_PATH = "Packages",
 	SCRIPTS_PATH = ".lute",
 

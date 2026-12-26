@@ -12,6 +12,7 @@ local path = require("@std/path")
 local process = require("@std/process")
 
 local logger = require("@repo/.lute/lib/logger")
+local project = require("@repo/project")
 
 local overlayWallyPackage = FlipbookBatteries.overlayWallyPackage
 local run = FlipbookBatteries.run
@@ -62,7 +63,7 @@ run("lute", {
 
 overlayWallyPackage({
 	package = "flipbook-labs/storyteller",
-	build = path.join(repoRoot, "dist"),
-	manifest = path.join(repoRoot, "wally.toml"),
+	build = path.join(repoRoot, project.BUILD_PATH),
+	manifest = path.join(repoRoot, project.WALLY_BUILD_PATH, "wally.toml"),
 	target = flipbookRoot,
 })

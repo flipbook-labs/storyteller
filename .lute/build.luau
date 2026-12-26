@@ -6,11 +6,11 @@ local process = require("@std/process")
 
 local logger = require("@repo/.lute/lib/logger")
 local project = require("@repo/project")
+local stageWallyPackage = require("@repo/.lute/lib/stageWallyPackage")
 
 local copyInto = FlipbookBatteries.copyInto
 local dotenv = FlipbookBatteries.dotenv
 local find = FlipbookBatteries.find
-local mkdir = FlipbookBatteries.mkdir
 local rmdir = FlipbookBatteries.rmdir
 local run = FlipbookBatteries.run
 local watch = FlipbookBatteries.watch
@@ -42,8 +42,6 @@ assert(channel == "dev" or channel == "prod", `bad value for channel (must be on
 local output = args:get("output")
 assert(typeof(output) == "string", `bad value for output (string expected, got {typeof(output)})`)
 
-local WALLY_BUILD_DIR = ".build/wally"
-
 local PRUNED_FILE_PATTERNS = {
 	"%.spec%.luau",
 	"%.story%.luau",
@@ -53,17 +51,43 @@ local PRUNED_FILE_PATTERNS = {
 
 local function buildWallyPackage()
 	logger.debug("packaging for Wally")
-	rmdir(WALLY_BUILD_DIR)
-	mkdir(WALLY_BUILD_DIR)
-
-	local archivePath = `{WALLY_BUILD_DIR}/package.zip`
-
-	run("wally", { "package", "--output", archivePath })
-	run("unzip", { archivePath, "-d", WALLY_BUILD_DIR }, {
-		stdio = "default",
+	if fs.exists(project.WALLY_BUILD_PATH) then
+		fs.removeDirectory(project.WALLY_BUILD_PATH, {
+			recursive = true,
+		})
+	end
+	fs.createDirectory(project.WALLY_BUILD_PATH, {
+		makeParents = true,
 	})
 
-	fs.remove(archivePath)
+	local archivePath = `{project.WALLY_BUILD_PATH}/package.zip`
+
+	stageWallyPackage(project.WALLY_STAGING_PATH)
+	local ok, err = pcall(function()
+		run("wally", {
+			"package",
+			"--project-path",
+			project.WALLY_STAGING_PATH,
+			"--output",
+			archivePath,
+		})
+		run("unzip", { archivePath, "-d", project.WALLY_BUILD_PATH }, {
+			stdio = "default",
+		})
+	end)
+
+	if fs.exists(project.WALLY_STAGING_PATH) then
+		fs.removeDirectory(project.WALLY_STAGING_PATH, {
+			recursive = true,
+		})
+	end
+	if fs.exists(archivePath) then
+		fs.remove(archivePath)
+	end
+
+	if not ok then
+		error(err)
+	end
 end
 
 local function build()
