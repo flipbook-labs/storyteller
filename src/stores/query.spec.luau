@@ -259,3 +259,139 @@ test("collects all relevant ModuleScripts under the root", function()
 		expect(storybookModulesQuery.get()).toEqual(expect.arrayContaining({ storybookA, storybookB }))
 	end)
 end)
+
+describe("multiple roots", function()
+	test("queries every configured root and ignores instances outside them", function()
+		local includedA = new("Folder")
+		local includedB = new("Folder")
+		local excluded = new("Folder")
+
+		local moduleA = new("ModuleScript", { Name = "A.story", Parent = includedA })
+		local moduleB = new("ModuleScript", { Name = "B.story", Parent = includedB })
+		local moduleOutside = new("ModuleScript", { Name = "Outside.story", Parent = excluded })
+
+		local modulesQuery = query({
+			roots = { includedA, includedB },
+			selector = "ModuleScript",
+		})
+		modulesQuery.start()
+
+		waitFor(function()
+			expect(modulesQuery.get()).toEqual({ moduleA, moduleB })
+		end)
+		expect(table.find(modulesQuery.get(), moduleOutside)).toBeNil()
+
+		modulesQuery.destroy()
+		includedA:Destroy()
+		includedB:Destroy()
+		excluded:Destroy()
+	end)
+
+	test("deduplicates instances when roots overlap or repeat", function()
+		local parentRoot = new("Folder")
+		local nestedRoot = new("Folder", { Parent = parentRoot })
+		local nestedModule = new("ModuleScript", { Name = "Nested.story", Parent = nestedRoot })
+
+		local modulesQuery = query({
+			roots = { parentRoot, nestedRoot, parentRoot },
+			selector = "ModuleScript",
+		})
+		modulesQuery.start()
+
+		waitFor(function()
+			expect(modulesQuery.get()).toEqual({ nestedModule })
+		end)
+
+		-- Moving a previously covered root outside its ancestor resumes scanning it.
+		local outsideContainer = new("Folder")
+		nestedRoot.Parent = outsideContainer
+
+		waitFor(function()
+			expect(modulesQuery.get()).toEqual({ nestedModule })
+		end)
+
+		modulesQuery.destroy()
+		parentRoot:Destroy()
+		outsideContainer:Destroy()
+	end)
+
+	test("skips repeated roots and roots already covered by an ancestor when scanning", function()
+		local parentFolder = new("Folder")
+		local nestedFolder = new("Folder", { Parent = parentFolder })
+		local nestedModule = new("ModuleScript", { Name = "Nested.story", Parent = nestedFolder })
+
+		local parentScans = 0
+		local nestedScans = 0
+		local nestedRootProxy: Instance
+
+		local parentRoot = (
+			{
+				IsA = function(_self, selector: string)
+					return parentFolder:IsA(selector)
+				end,
+				IsAncestorOf = function(_self, other: Instance)
+					return other == nestedRootProxy
+				end,
+				QueryDescendants = function(_self, selector: string)
+					parentScans += 1
+					return parentFolder:QueryDescendants(selector)
+				end,
+			} :: unknown
+		) :: Instance
+
+		nestedRootProxy = (
+			{
+				IsA = function(_self, selector: string)
+					return nestedFolder:IsA(selector)
+				end,
+				IsAncestorOf = function(_self, _other: unknown)
+					return false
+				end,
+				QueryDescendants = function(_self, selector: string)
+					nestedScans += 1
+					return nestedFolder:QueryDescendants(selector)
+				end,
+			} :: unknown
+		) :: Instance
+
+		local configuredRoots = { parentRoot, nestedRootProxy, parentRoot }
+		local modulesQuery = query({
+			roots = configuredRoots,
+			selector = "ModuleScript",
+		})
+		modulesQuery.start()
+
+		expect(parentScans).toBe(1)
+		expect(nestedScans).toBe(0)
+		expect(modulesQuery.get()).toEqual({ nestedModule })
+		expect(modulesQuery.getRoots()).toEqual(configuredRoots)
+
+		modulesQuery.destroy()
+		parentFolder:Destroy()
+	end)
+
+	test("updates matches immediately when setRoots changes the active roots", function()
+		local rootA = new("Folder")
+		local rootB = new("Folder")
+		local moduleA = new("ModuleScript", { Name = "A.story", Parent = rootA })
+		local moduleB = new("ModuleScript", { Name = "B.story", Parent = rootB })
+
+		local modulesQuery = query({
+			roots = { rootA },
+			selector = "ModuleScript",
+		})
+		modulesQuery.start()
+
+		expect(modulesQuery.get()).toEqual({ moduleA })
+
+		modulesQuery.setRoots({ rootB })
+		expect(modulesQuery.get()).toEqual({ moduleB })
+
+		modulesQuery.setRoots({})
+		expect(modulesQuery.get()).toEqual({})
+
+		modulesQuery.destroy()
+		rootA:Destroy()
+		rootB:Destroy()
+	end)
+end)

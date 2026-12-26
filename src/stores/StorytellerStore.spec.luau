@@ -819,3 +819,127 @@ describe("frozen Charm state (Studio behavior)", function()
 		expect(table.isfrozen(packages.FakeUILibrary.internalState)).toBe(false)
 	end)
 end)
+
+describe("multiple roots", function()
+	test("discovers storybooks and orphaned stories across multiple roots and updates live on setRoots", function()
+		local rootA = new("Folder")
+		local rootB = new("Folder")
+		local excludedRoot = new("Folder")
+
+		local loadCountA = Instance.new("IntValue")
+		loadCountA.Name = "LoadCount"
+		loadCountA.Parent = rootA
+
+		local storybookA = new("ModuleScript", {
+			Name = "A.storybook",
+			Source = [[
+				script.Parent.LoadCount.Value += 1
+				return {
+					name = "Storybook A",
+					storyRoots = {},
+				}
+			]],
+			Parent = rootA,
+		})
+		local orphanA = new("ModuleScript", { Name = "OrphanA.story", Parent = rootA })
+		local storybookB = new("ModuleScript", {
+			Name = "B.storybook",
+			Source = [[
+				return {
+					name = "Storybook B",
+					storyRoots = {},
+				}
+			]],
+			Parent = rootB,
+		})
+		local orphanB = new("ModuleScript", { Name = "OrphanB.story", Parent = rootB })
+		local excludedStorybook = new("ModuleScript", {
+			Name = "Excluded.storybook",
+			Source = [[
+				return {
+					name = "Excluded",
+					storyRoots = {},
+				}
+			]],
+			Parent = excludedRoot,
+		}) :: ModuleScript
+
+		store = StorytellerStore.new({ rootA })
+		store.start()
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(1)
+		end)
+		expect(store.getLoadedStorybooks()[1].source).toBe(storybookA)
+		expect(store.getOrphanedStoryModules()).toEqual({ orphanA })
+		expect(store.getRoots()).toEqual({ rootA })
+
+		-- Adding a second root discovers it without re-evaluating Storybook A.
+		store.setRoots({ rootA, rootB })
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(2)
+		end)
+		expect(loadCountA.Value).toBe(1)
+		expect(store.getOrphanedStoryModules()).toEqual({ orphanA, orphanB })
+		expect(table.find(store.getStorybookModules(), excludedStorybook)).toBeNil()
+
+		-- Removing rootA unloads its storybook and orphans while keeping rootB.
+		store.setRoots(rootB)
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(1)
+		end)
+		expect(store.getLoadedStorybooks()[1].source).toBe(storybookB)
+		expect(store.getOrphanedStoryModules()).toEqual({ orphanB })
+		expect(store.getRoots()).toEqual({ rootB })
+
+		rootA:Destroy()
+		rootB:Destroy()
+		excludedRoot:Destroy()
+	end)
+
+	test("destroying one root drops its discoveries without stopping discovery on remaining roots", function()
+		local rootA = new("Folder")
+		local rootB = new("Folder")
+
+		new("ModuleScript", {
+			Name = "A.storybook",
+			Source = "return { storyRoots = {} }",
+			Parent = rootA,
+		})
+		local storybookB = new("ModuleScript", {
+			Name = "B.storybook",
+			Source = "return { storyRoots = {} }",
+			Parent = rootB,
+		})
+
+		store = StorytellerStore.new({ rootA, rootB })
+		store.start()
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(2)
+		end)
+
+		rootA:Destroy()
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(1)
+		end)
+		expect(store.getLoadedStorybooks()[1].source).toBe(storybookB)
+		expect(store.getRoots()).toEqual({ rootB })
+
+		local addedInB = new("ModuleScript", {
+			Name = "Added.storybook",
+			Source = "return { storyRoots = {} }",
+			Parent = rootB,
+		}) :: ModuleScript
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(2)
+		end)
+		expect(table.find(store.getStorybookModules(), addedInB)).toBeDefined()
+
+		rootB:Destroy()
+	end)
+end)

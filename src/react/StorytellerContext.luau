@@ -18,6 +18,14 @@ export type StorytellerProviderProps = {
 local StorytellerContext = React.createContext<<StorytellerContext?>>(nil)
 StorytellerContext.displayName = "StorytellerContext"
 
+--[=[
+	Starts Storyteller discovery for a React tree.
+
+	@deprecated v2.0.0 Use `Storyteller.startDiscovery` and `Storyteller.setDiscoveryRoots` instead.
+	@tag React
+	@within Storyteller
+]=]
+@deprecated
 local function StorytellerProvider(storytellerProviderProps: StorytellerProviderProps)
 	local store = storytellerProviderProps.store or StorytellerStore.get()
 

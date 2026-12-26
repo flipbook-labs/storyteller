@@ -84,6 +84,8 @@ return {
 	findOrphanedStoryModules = require("@self/findOrphanedStoryModules"),
 
 	-- Discovery state
+	startDiscovery = require("@self/startDiscovery"),
+	setDiscoveryRoots = require("@self/setDiscoveryRoots"),
 	getLoadedStorybooks = require("@self/getLoadedStorybooks"),
 	getUnavailableStorybooks = require("@self/getUnavailableStorybooks"),
 	getOrphanedStoryModules = require("@self/getOrphanedStoryModules"),

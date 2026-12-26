@@ -39,6 +39,9 @@ export type StorytellerStore = {
 	stop: () -> (),
 	destroy: () -> (),
 
+	getRoots: () -> { Instance },
+	setRoots: (roots: Instance | { Instance }) -> (),
+
 	getLoadedStorybooks: () -> { LoadedStorybook },
 	getUnavailableStorybooks: () -> { UnavailableStorybook },
 
@@ -53,12 +56,29 @@ export type StorytellerStore = {
 
 local IS_SANDBOXED = ModuleLoader.isSandboxed()
 
+local function normalizeRoots(value: Instance | { Instance }): { Instance }
+	if typeof(value) == "Instance" then
+		local single: { Instance } = { value }
+		return single
+	end
+
+	-- Tests pass mock tables shaped like an Instance. Check QueryDescendants to distinguish them from a root list.
+	if ((value :: unknown) :: { [string]: unknown }).QueryDescendants ~= nil then
+		local single: { Instance } = { (value :: unknown) :: Instance }
+		return single
+	end
+
+	return table.clone(value :: { Instance })
+end
+
 local StorytellerStore = {}
 
-function StorytellerStore.new(root: Instance): StorytellerStore
+function StorytellerStore.new(roots: Instance | { Instance }): StorytellerStore
 	local self = {}
 
+	local activeRoots = normalizeRoots(roots)
 	local connections: { RBXScriptConnection } = {}
+	local rootConnections: { RBXScriptConnection } = {}
 	local disposeStorybookModuleObserver: () -> ()
 	local disposeModulesSubscription: () -> ()
 	local disposeStoryModuleObserver: () -> ()
@@ -122,9 +142,57 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 	self.getOrphanedStoryModules = getOrphanedStoryModules
 
 	local modulesQuery = query({
-		root = root,
+		roots = activeRoots,
 		selector = "ModuleScript",
 	})
+	self.getRoots = modulesQuery.getRoots
+
+	local function disconnectRootConnections()
+		for _, connection in rootConnections do
+			connection:Disconnect()
+		end
+		table.clear(rootConnections)
+	end
+
+	local setRoots: (nextRoots: Instance | { Instance }) -> ()
+
+	local function connectRootConnections()
+		disconnectRootConnections()
+		if not isRunning then
+			return
+		end
+
+		for _, root in activeRoots do
+			table.insert(
+				rootConnections,
+				root.Destroying:Connect(function()
+					local remaining: { Instance } = {}
+					for _, currentRoot in activeRoots do
+						if currentRoot ~= root then
+							table.insert(remaining, currentRoot)
+						end
+					end
+					setRoots(remaining)
+				end)
+			)
+		end
+	end
+
+	setRoots = function(nextRoots: Instance | { Instance })
+		if isDestroyed then
+			return
+		end
+
+		local normalized = normalizeRoots(nextRoots)
+		if Sift.Array.equals(activeRoots, normalized) then
+			return
+		end
+
+		activeRoots = normalized
+		modulesQuery.setRoots(activeRoots)
+		connectRootConnections()
+	end
+	self.setRoots = setRoots
 
 	local function classifyModules(modules: { Instance })
 		local stories: { ModuleScript } = {}
@@ -292,6 +360,7 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 		logger.info("stopped")
 
 		modulesQuery.stop()
+		disconnectRootConnections()
 
 		for _, connection in connections do
 			connection:Disconnect()
@@ -348,7 +417,7 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 
 		modulesQuery.start()
 
-		table.insert(connections, root.Destroying:Connect(stop))
+		connectRootConnections()
 		table.insert(connections, script.Destroying:Connect(stop))
 
 		logger.info("started", {
@@ -399,8 +468,14 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 	return self
 end
 
--- Caching relies on this computed staying dependency-free: a Charm signal
--- read during new() would let it re-run and create a second store.
+--[[
+	@deprecated v2.0.0 Scanning `game` by default is deprecated. Pass `roots`
+	to `startDiscovery` instead. Storyteller 2.0 removes default `game`
+	scanning.
+
+	Caching relies on this computed staying dependency-free: a Charm signal
+	read during new() would let it re-run and create a second store.
+]]
 StorytellerStore.get = Charm.computed(function(): StorytellerStore
 	return StorytellerStore.new(game)
 end)
