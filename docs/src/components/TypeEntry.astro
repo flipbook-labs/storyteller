@@ -1,0 +1,100 @@
+---
+import { Code } from "@astrojs/starlight/components";
+import DocProse from "./DocProse.astro";
+import {
+  formatGenericsPlain,
+  formatTypeDeclaration,
+  getSourceUrl,
+  renderTypeHtml,
+  slugify,
+  type TypeExport,
+} from "../lib/api";
+
+interface Props {
+  typeItem: TypeExport;
+}
+
+const { typeItem } = Astro.props;
+const id = slugify(typeItem.name);
+const generics = formatGenericsPlain(typeItem.generics);
+const declaration = formatTypeDeclaration(typeItem);
+const sourceUrl = getSourceUrl(typeItem.location);
+const tableProps =
+  typeItem.type.tag === "table" && typeItem.type.properties
+    ? Object.values(typeItem.type.properties).sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+const indexer = typeItem.type.tag === "table" ? typeItem.type.indexer : undefined;
+---
+
+<section class="api-symbol">
+  <div class="api-symbol-header">
+    <div class="api-symbol-title-group">
+      <h2 class="api-symbol-heading" id={id}>
+        {typeItem.name}{generics}
+      </h2>
+      <span class="api-badge api-badge--type">type</span>
+      {
+        typeItem.doc?.deprecated !== undefined && (
+          <span class="api-badge api-badge--deprecated">deprecated</span>
+        )
+      }
+      {
+        typeItem.doc?.since && (
+          <span class="api-badge api-badge--since">since {typeItem.doc.since}</span>
+        )
+      }
+    </div>
+
+    {
+      sourceUrl && typeItem.location && (
+        <a class="api-source-link" href={sourceUrl} target="_blank" rel="noreferrer">
+          {typeItem.location.file}:{typeItem.location.line}
+        </a>
+      )
+    }
+  </div>
+
+  <Code code={declaration} lang="luau" />
+
+  {typeItem.doc?.description && <DocProse markdown={typeItem.doc.description} />}
+
+  {
+    (tableProps.length > 0 || indexer) && (
+      <>
+        <p class="api-subsection-label">Fields</p>
+        <table class="api-subtable">
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            {indexer && (
+              <tr>
+                <td>
+                  <code class="api-type-code">
+                    [<Fragment set:html={renderTypeHtml(indexer.key)} />]
+                  </code>
+                </td>
+                <td>
+                  <code class="api-type-code" set:html={renderTypeHtml(indexer.value)} />
+                </td>
+              </tr>
+            )}
+            {tableProps.map((prop) => (
+              <tr>
+                <td>
+                  <code>{prop.name}</code>
+                </td>
+                <td>
+                  <code class="api-type-code" set:html={renderTypeHtml(prop.type)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    )
+  }
+</section>

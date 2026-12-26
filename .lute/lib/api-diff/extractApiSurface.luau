@@ -4,6 +4,7 @@ local process = require("@std/process")
 local system = require("@std/system")
 
 local createTempDir = require("./createTempDir")
+local extractDocsFromSource = require("./extractDocsFromSource")
 local extractTypesFromSource = require("./extractTypesFromSource")
 local parseAnnotatedExports = require("./parseAnnotatedExports")
 local parseAnnotatedLocals = require("./parseAnnotatedLocals")
@@ -173,7 +174,7 @@ local function extractApiSurface(repoDir: string, entryRelPath: string, refLabel
 		end
 
 		local entryFullPath = path.format(path.join(repoDir, entryRelPath))
-		local exportedTypes, typeWarnings = extractTypesFromSource(entryFullPath, {
+		local sourceLookup: types.SourceLookup = {
 			readFile = function(filePath: string): string?
 				if not fs.exists(filePath) then
 					return nil
@@ -184,11 +185,42 @@ local function extractApiSurface(repoDir: string, entryRelPath: string, refLabel
 				return resolveSpecifier(repoDir, specifier, fromPath)
 			end,
 			resolveTypeof = resolveTypeof,
-		})
+		}
+
+		local exportedTypes, typeWarnings = extractTypesFromSource(entryFullPath, sourceLookup)
+		local extractedDocs = extractDocsFromSource(entryFullPath, sourceLookup)
+
+		local repoPrefix = `{repoDir}/`
+		local function normalizeLocation(location: types.SourceLocation?): types.SourceLocation?
+			if not location then
+				return nil
+			end
+			local prefixAt, prefixEnd = location.file:find(repoPrefix, 1, true)
+			return {
+				file = if prefixAt == 1 and prefixEnd then location.file:sub(prefixEnd + 1) else location.file,
+				line = location.line,
+			}
+		end
+
+		for name, valueExport in values do
+			local valueDoc = extractedDocs.values[name]
+			if valueDoc then
+				valueExport.doc = valueDoc.doc
+				valueExport.location = normalizeLocation(valueDoc.location)
+				valueExport.category = valueDoc.category
+			end
+		end
+
+		for name, typeExport in exportedTypes do
+			local typeDoc = extractedDocs.types[name]
+			if typeDoc then
+				typeExport.doc = typeDoc.doc
+				typeExport.location = normalizeLocation(typeDoc.location)
+			end
+		end
 
 		-- Warnings name files relative to the checkout, so the baseline and the
 		-- working tree word the same problem the same way.
-		local repoPrefix = `{repoDir}/`
 		local warnings: { types.ApiWarning } = {}
 		for _, warningList in { valueWarnings, typeWarnings } do
 			for _, warning in warningList do
@@ -207,6 +239,7 @@ local function extractApiSurface(repoDir: string, entryRelPath: string, refLabel
 			schemaVersion = 1,
 			entryModule = entryRelPath,
 			ref = refLabel,
+			doc = extractedDocs.moduleDoc,
 			values = values,
 			types = exportedTypes,
 			warnings = warnings,

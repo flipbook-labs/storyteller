@@ -1,12 +1,12 @@
 # Dependencies
-/node_modules
+node_modules/
 
-# Production
-/build
+# Generated Astro output
+dist/
+.astro/
 
-# Generated files
-.docusaurus
-.cache-loader
+# Generated API IR (produced by `lute run extract-api`)
+src/data/api.json
 
 # Misc
 .DS_Store
@@ -14,7 +14,4 @@
 .env.development.local
 .env.test.local
 .env.production.local
-
 npm-debug.log*
-yarn-debug.log*
-yarn-error.log*

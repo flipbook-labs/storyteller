@@ -1,0 +1,76 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import TypeEntry from "../../components/TypeEntry.astro";
+import ValueEntry from "../../components/ValueEntry.astro";
+import {
+  formatGenericsPlain,
+  getCategories,
+  getSortedTypes,
+  slugify,
+  type CategoryGroup,
+  type TypeExport,
+} from "../../lib/api";
+
+interface CategoryPageProps {
+  pageKind: "category";
+  group: CategoryGroup;
+}
+
+interface TypesPageProps {
+  pageKind: "types";
+  types: TypeExport[];
+}
+
+type Props = CategoryPageProps | TypesPageProps;
+
+export function getStaticPaths() {
+  const categories = getCategories();
+  const types = getSortedTypes();
+
+  return [
+    ...categories.map((group) => ({
+      params: { slug: group.slug },
+      props: {
+        pageKind: "category" as const,
+        group,
+      },
+    })),
+    {
+      params: { slug: "types" },
+      props: {
+        pageKind: "types" as const,
+        types,
+      },
+    },
+  ];
+}
+
+const props = Astro.props;
+
+const title = props.pageKind === "types" ? "Types" : props.group.name;
+const description =
+  props.pageKind === "types"
+    ? "Exported Luau type definitions for Storyteller."
+    : `Storyteller ${props.group.name} API reference.`;
+
+const headings =
+  props.pageKind === "types"
+    ? props.types.map((typeItem) => ({
+        depth: 2,
+        slug: slugify(typeItem.name),
+        text: `${typeItem.name}${formatGenericsPlain(typeItem.generics)}`,
+      }))
+    : props.group.exports.map((exp) => ({
+        depth: 2,
+        slug: slugify(exp.name),
+        text: exp.name,
+      }));
+---
+
+<StarlightPage frontmatter={{ title, description, editUrl: false }} headings={headings}>
+  {
+    props.pageKind === "types"
+      ? props.types.map((typeItem) => <TypeEntry typeItem={typeItem} />)
+      : props.group.exports.map((exp) => <ValueEntry exportItem={exp} />)
+  }
+</StarlightPage>

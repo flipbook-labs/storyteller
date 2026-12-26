@@ -1,4 +1,7 @@
-# Story Renderers
+---
+title: Story Renderers
+description: Supported UI library renderers and how to add a new StoryRenderer.
+---
 
 The render API allows any UI library to be supported as the renderer for a Storyteller story.
 
@@ -24,7 +27,7 @@ Future:
 
 ## Adding new renderers
 
-All renderers live here: https://github.com/flipbook-labs/storyteller/tree/main/src/renderers.
+All renderers live in [`src/renderers`](https://github.com/flipbook-labs/storyteller/tree/main/src/renderers).
 
 When writing tests for a renderer, the `render` function must be used to ensure each renderer behaves properly with lifecycles.
 
@@ -78,7 +81,7 @@ All the values provided by the story controls. The contents of this vary based o
 
 ### Renderer
 
-```lua
+```luau
 export type StoryRenderer<T> = {
 	mount: (container: Instance, story: LoadedStory<T>, initialProps: StoryProps) -> (),
 	unmount: (() -> ())?,
@@ -128,7 +131,7 @@ This optional hook gates the remount path: when the renderer has no `update` fun
 
 ### React
 
-```lua
+```luau
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local React = require(ReplicatedStorage.Packages.React)
@@ -147,7 +150,7 @@ return {
 
 ### Fusion
 
-```lua
+```luau
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Fusion = require(ReplicatedStorage.Packages.Fusion)
@@ -164,7 +167,7 @@ return {
 
 ### Iris
 
-```lua
+```luau
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Iris = require(ReplicatedStorage.Packages.Iris)

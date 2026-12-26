@@ -1,0 +1,150 @@
+---
+import { Code } from "@astrojs/starlight/components";
+import DocProse from "./DocProse.astro";
+import {
+  formatValueDeclaration,
+  getDisplayTags,
+  getExportKind,
+  getSourceUrl,
+  renderTypeHtml,
+  renderTypePackHtml,
+  slugify,
+  type ValueExport,
+} from "../lib/api";
+
+interface Props {
+  exportItem: ValueExport;
+}
+
+const { exportItem } = Astro.props;
+const id = slugify(exportItem.name);
+const kind = getExportKind(exportItem);
+const declaration = formatValueDeclaration(exportItem);
+const sourceUrl = getSourceUrl(exportItem.location);
+const tags = getDisplayTags(exportItem.doc);
+const params = exportItem.type.tag === "function" ? (exportItem.type.params ?? []) : [];
+const hasVararg = exportItem.type.tag === "function" && Boolean(exportItem.type.vararg);
+const returns = exportItem.type.tag === "function" ? exportItem.type.returns : undefined;
+const tableProps =
+  exportItem.type.tag === "table" && exportItem.type.properties
+    ? Object.values(exportItem.type.properties).sort((a, b) => a.name.localeCompare(b.name))
+    : [];
+---
+
+<section class="api-symbol">
+  <div class="api-symbol-header">
+    <div class="api-symbol-title-group">
+      <h2 class="api-symbol-heading" id={id}>{exportItem.name}</h2>
+      <span class={`api-badge api-badge--${kind}`}>{kind}</span>
+      {
+        exportItem.doc?.deprecated !== undefined && (
+          <span class="api-badge api-badge--deprecated">deprecated</span>
+        )
+      }
+      {
+        exportItem.doc?.since && (
+          <span class="api-badge api-badge--since">since {exportItem.doc.since}</span>
+        )
+      }
+      {tags.map((tag) => <span class="api-badge api-badge--tag">{tag}</span>)}
+    </div>
+
+    {
+      sourceUrl && exportItem.location && (
+        <a class="api-source-link" href={sourceUrl} target="_blank" rel="noreferrer">
+          {exportItem.location.file}:{exportItem.location.line}
+        </a>
+      )
+    }
+  </div>
+
+  {
+    exportItem.doc?.deprecated !== undefined && (
+      <div class="api-deprecated-banner">
+        <strong>Deprecated.</strong>{" "}
+        {exportItem.doc.deprecated || "This export is deprecated and scheduled for removal."}
+      </div>
+    )
+  }
+
+  <Code code={declaration} lang="luau" />
+
+  {exportItem.doc?.description && <DocProse markdown={exportItem.doc.description} />}
+
+  {
+    (params.length > 0 || hasVararg) && (
+      <>
+        <p class="api-subsection-label">Parameters</p>
+        <table class="api-subtable">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            {params.map((param, idx) => (
+              <tr>
+                <td>
+                  <code>{param.name || `arg${idx + 1}`}</code>
+                </td>
+                <td>
+                  <code class="api-type-code" set:html={renderTypeHtml(param.type)} />
+                </td>
+              </tr>
+            ))}
+            {exportItem.type.vararg && (
+              <tr>
+                <td>
+                  <code>...</code>
+                </td>
+                <td>
+                  <code class="api-type-code" set:html={renderTypePackHtml(exportItem.type.vararg)} />
+                </td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </>
+    )
+  }
+
+  {
+    returns && (
+      <>
+        <p class="api-subsection-label">Returns</p>
+        <p>
+          <code class="api-type-code" set:html={renderTypePackHtml(returns)} />
+        </p>
+      </>
+    )
+  }
+
+  {
+    tableProps.length > 0 && (
+      <>
+        <p class="api-subsection-label">Fields</p>
+        <table class="api-subtable">
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Type</th>
+            </tr>
+          </thead>
+          <tbody>
+            {tableProps.map((prop) => (
+              <tr>
+                <td>
+                  <code>{prop.name}</code>
+                </td>
+                <td>
+                  <code class="api-type-code" set:html={renderTypeHtml(prop.type)} />
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </>
+    )
+  }
+</section>

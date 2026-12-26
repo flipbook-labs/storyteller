@@ -1,0 +1,118 @@
+---
+import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
+import DocProse from "../../components/DocProse.astro";
+import {
+  api,
+  BASE_PATH,
+  formatGenericsPlain,
+  getCategories,
+  getExportKind,
+  getSortedTypes,
+  slugify,
+} from "../../lib/api";
+
+const categories = getCategories();
+const types = getSortedTypes();
+const totalValues = Object.keys(api.values).length;
+
+const headings = [
+  ...categories.map((group) => ({
+    depth: 2,
+    slug: `category-${group.slug}`,
+    text: group.name,
+  })),
+  {
+    depth: 2,
+    slug: "exported-types",
+    text: "Exported Types",
+  },
+];
+---
+
+<StarlightPage
+  frontmatter={{
+    title: "API Reference",
+    description: "Public functions, components, enums, and exported types for Storyteller.",
+    editUrl: false,
+  }}
+  headings={headings}
+>
+  {api.doc?.description && <DocProse markdown={api.doc.description} />}
+
+  <div class="api-meta-bar">
+    <span class="api-meta-pill">
+      <strong>{totalValues}</strong> value exports
+    </span>
+    <span class="api-meta-pill">
+      <strong>{types.length}</strong> exported types
+    </span>
+    <span class="api-meta-pill">
+      <strong>{categories.length}</strong> categories
+    </span>
+    <span class="api-meta-pill">
+      entry <code>{api.entryModule}</code>
+    </span>
+  </div>
+
+  {
+    categories.map((group) => (
+      <section>
+        <h2 id={`category-${group.slug}`}>
+          <a href={`${BASE_PATH}/api/${group.slug}/`}>{group.name}</a>
+        </h2>
+        <div class="api-card-grid">
+          {group.exports.map((exp) => {
+            const kind = getExportKind(exp);
+            return (
+              <a class="api-card" href={`${BASE_PATH}/api/${group.slug}/#${slugify(exp.name)}`}>
+                <div class="api-card-header">
+                  <span class="api-card-name">{exp.name}</span>
+                  <span class={`api-badge api-badge--${kind}`}>{kind}</span>
+                </div>
+                {exp.doc?.summary && <p class="api-card-summary">{exp.doc.summary}</p>}
+                <code class="api-card-sig">{exp.signature}</code>
+              </a>
+            );
+          })}
+        </div>
+      </section>
+    ))
+  }
+
+  <section>
+    <h2 id="exported-types">
+      <a href={`${BASE_PATH}/api/types/`}>Exported Types</a>
+    </h2>
+    <table class="api-subtable">
+      <thead>
+        <tr>
+          <th>Type</th>
+          <th>Definition</th>
+        </tr>
+      </thead>
+      <tbody>
+        {
+          types.map((typeItem) => (
+            <tr>
+              <td>
+                <a href={`${BASE_PATH}/api/types/#${slugify(typeItem.name)}`}>
+                  <code>
+                    {typeItem.name}
+                    {formatGenericsPlain(typeItem.generics)}
+                  </code>
+                </a>
+              </td>
+              <td>
+                <code class="api-type-code">
+                  {typeItem.signature.length > 110
+                    ? `${typeItem.signature.slice(0, 107)}...`
+                    : typeItem.signature}
+                </code>
+              </td>
+            </tr>
+          ))
+        }
+      </tbody>
+    </table>
+  </section>
+</StarlightPage>

@@ -67,10 +67,43 @@ export type TypeExpr = {
 	raw: string?,
 }
 
+export type SourceLocation = {
+	file: string,
+	line: number,
+}
+
+export type DocTag = {
+	name: string,
+	value: string,
+}
+
+export type DocComment = {
+	description: string,
+	summary: string?,
+	tags: { DocTag },
+	deprecated: string?,
+	since: string?,
+}
+
+export type ExtractedExportDocs = {
+	doc: DocComment?,
+	location: SourceLocation?,
+	category: string?,
+}
+
+export type ExtractedDocs = {
+	moduleDoc: DocComment?,
+	values: { [string]: ExtractedExportDocs },
+	types: { [string]: ExtractedExportDocs },
+}
+
 export type ValueExport = {
 	name: string,
 	type: TypeExpr,
 	signature: string,
+	doc: DocComment?,
+	location: SourceLocation?,
+	category: string?,
 }
 
 export type TypeExport = {
@@ -78,6 +111,8 @@ export type TypeExport = {
 	generics: { GenericParam },
 	type: TypeExpr,
 	signature: string,
+	doc: DocComment?,
+	location: SourceLocation?,
 }
 
 --[[
@@ -95,6 +130,7 @@ export type ApiSurface = {
 	schemaVersion: number,
 	entryModule: string,
 	ref: string?,
+	doc: DocComment?,
 	values: { [string]: ValueExport },
 	types: { [string]: TypeExport },
 	warnings: { ApiWarning },

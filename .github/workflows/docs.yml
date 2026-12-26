@@ -9,35 +9,38 @@ on:
 jobs:
   build-docs:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     steps:
       - uses: actions/checkout@v6
 
-      - uses: CompeyDev/setup-rokit@v0.2.1
+      - uses: CompeyDev/setup-rokit@1d9390883f7ebce19d48f5b8d006e11d387c92ab # v0.2.1
         with:
           version: v1.2.0
 
       - uses: actions/setup-node@v6
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
 
-      - name: Install moonwave-extractor
-        run: cargo install moonwave
+      - name: Install Luau packages
+        run: lute run install
 
-      - name: Install dependencies
+      - name: Install docs dependencies
         run: npm ci
         working-directory: docs
 
       - name: Build docs
-        run: npm run build
-        working-directory: docs
+        run: lute run build-docs
 
       - uses: actions/upload-pages-artifact@v5
         with:
-          path: docs/build
+          path: docs/dist
 
   deploy-docs:
     if: github.event_name != 'pull_request'
     needs: [build-docs]
+    timeout-minutes: 5
     permissions:
       pages: write
       id-token: write

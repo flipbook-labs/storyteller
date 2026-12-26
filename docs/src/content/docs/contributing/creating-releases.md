@@ -1,4 +1,7 @@
-# Creating Releases
+---
+title: Creating Releases
+description: How Storyteller releases are cut and how Wally credentials are refreshed in CI.
+---
 
 Once ready to cut a new release, bump the version in `wally.toml` and merge it to the main branch.
 
@@ -12,7 +15,7 @@ Check out the [Actions](https://github.com/flipbook-labs/storyteller/actions) ta
 
 In the event that publishing our Wally packages starts to fail this section shows how to update the login token.
 
-:::warning
+:::caution
 Your GitHub account must have permission to publish to the flipbook-labs org. To add a new account, update [owners.json](https://github.com/UpliftGames/wally-index/blob/main/flipbook-labs/owners.json) with your GitHub user ID.
 :::
 

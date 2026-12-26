@@ -1,0 +1,101 @@
+import { readFileSync, existsSync } from "node:fs";
+import { defineConfig } from "astro/config";
+import starlight from "@astrojs/starlight";
+
+const CATEGORY_ORDER = [
+  "Validation",
+  "Discovery",
+  "Discovery state",
+  "Story module records",
+  "Module loading",
+  "Rendering",
+  "React",
+  "Controls",
+  "Enums",
+];
+
+function slugify(value) {
+  return value
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+function getApiSidebarItems() {
+  const items = [{ label: "Overview", link: "/api/" }];
+  const apiPath = new URL("./src/data/api.json", import.meta.url);
+
+  if (existsSync(apiPath)) {
+    const api = JSON.parse(readFileSync(apiPath, "utf8"));
+    const categories = new Set();
+    for (const exp of Object.values(api.values ?? {})) {
+      categories.add(exp.category || "Other");
+    }
+
+    const ordered = [...categories].sort((a, b) => {
+      const idxA = CATEGORY_ORDER.indexOf(a);
+      const idxB = CATEGORY_ORDER.indexOf(b);
+      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
+      if (idxA !== -1) return -1;
+      if (idxB !== -1) return 1;
+      return a.localeCompare(b);
+    });
+
+    for (const name of ordered) {
+      items.push({ label: name, link: `/api/${slugify(name)}/` });
+    }
+  }
+
+  items.push({ label: "Types", link: "/api/types/" });
+  return items;
+}
+
+export default defineConfig({
+  site: "https://flipbook-labs.github.io",
+  base: "/storyteller",
+  integrations: [
+    starlight({
+      title: "Storyteller",
+      description: "Discovery and rendering of UI stories in Roblox.",
+      favicon: "/img/favicon.ico",
+      logo: {
+        src: "./src/assets/icon.png",
+        alt: "Storyteller",
+      },
+      social: [
+        {
+          icon: "github",
+          label: "GitHub",
+          href: "https://github.com/flipbook-labs/storyteller",
+        },
+        {
+          icon: "discord",
+          label: "Discord",
+          href: "https://discord.com/channels/385151591524597761/1063913358740443336",
+        },
+      ],
+      editLink: {
+        baseUrl: "https://github.com/flipbook-labs/storyteller/edit/main/docs/",
+      },
+      customCss: ["./src/styles/custom.css"],
+      sidebar: [
+        {
+          label: "Reference",
+          items: [{ label: "Story Format", slug: "reference/story-format" }],
+        },
+        {
+          label: "API Reference",
+          items: getApiSidebarItems(),
+        },
+        {
+          label: "Contributing",
+          items: [
+            { label: "Getting Started", slug: "contributing" },
+            { label: "Story Renderers", slug: "contributing/story-renderers" },
+            { label: "Creating Releases", slug: "contributing/creating-releases" },
+          ],
+        },
+      ],
+    }),
+  ],
+});
