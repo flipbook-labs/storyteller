@@ -57,11 +57,25 @@ export type StoryProps<Controls = DefaultStoryControls> = {
 	[string]: any,
 }
 
-export type RenderLifecycle = {
+export type MountStoryOptions = {
+	controls: StoryControls?,
+	extraProps: ExtraStoryProps?,
+}
+
+export type MountedStory = {
 	update: (controls: StoryControls?, extraProps: ExtraStoryProps?) -> (),
 	unmount: () -> (),
 }
 
+-- Deprecated in v1.20.0. Use `MountedStory` instead.
+export type RenderLifecycle = MountedStory
+
+--[[
+	Renderer callbacks Storyteller uses internally to mount, update, and unmount
+	a Story for a specific UI library.
+
+	@deprecated v1.20.0 -- Internal type slated for removal in 2.0. No public export accepts it.
+]]
 export type StoryRenderer<T> = {
 	mount: (container: Instance, story: LoadedStory<T>, initialProps: StoryProps) -> (),
 	unmount: (() -> ())?,

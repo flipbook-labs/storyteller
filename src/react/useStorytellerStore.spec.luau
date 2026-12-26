@@ -47,10 +47,14 @@ local function createRoot(): ReactRoblox.RootType
 	return root
 end
 
-local function Consumer()
+local function Consumer(): React.ReactNode
 	useStorytellerStore()
 
 	return nil
+end
+
+local function asNode(element: unknown): React.ReactNode
+	return element :: React.ReactNode
 end
 
 afterEach(function()
@@ -100,9 +104,9 @@ test("public getters stay on the shared runtime when a custom provider mounts an
 	local sharedRoot = createRoot()
 
 	act(function()
-		customRoot:render(React.createElement(Storyteller.StorytellerProvider, {
+		customRoot:render(asNode(React.createElement(Storyteller.StorytellerProvider, {
 			store = customStore,
-		}, React.createElement(Consumer)))
+		}, asNode(React.createElement(Consumer)))))
 	end)
 
 	waitFor(function()
@@ -116,7 +120,9 @@ test("public getters stay on the shared runtime when a custom provider mounts an
 	expect(Storyteller.getOrphanedStoryModules()).toEqual({})
 
 	act(function()
-		sharedRoot:render(React.createElement(Storyteller.StorytellerProvider, nil, React.createElement(Consumer)))
+		sharedRoot:render(
+			asNode(React.createElement(Storyteller.StorytellerProvider, nil, asNode(React.createElement(Consumer))))
+		)
 	end)
 
 	waitFor(function()
@@ -159,11 +165,11 @@ testEach({
 
 	local first = createRoot()
 	local second = createRoot()
-	local element = if isProviderless
+	local element = asNode(if isProviderless
 		then React.createElement(Consumer)
 		else React.createElement(StorytellerContext.StorytellerProvider, {
 			store = store,
-		})
+		}))
 
 	act(function()
 		first:render(element)
@@ -212,9 +218,9 @@ test("switching a provider store releases the old store and acquires the new sto
 
 	local function render(store: StorytellerStore.StorytellerStore)
 		act(function()
-			root:render(React.createElement(StorytellerContext.StorytellerProvider, {
+			root:render(asNode(React.createElement(StorytellerContext.StorytellerProvider, {
 				store = store,
-			}, React.createElement(Consumer)))
+			}, asNode(React.createElement(Consumer)))))
 		end)
 	end
 

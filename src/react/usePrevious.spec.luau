@@ -12,7 +12,7 @@ local root = ReactRoblox.createRoot(container)
 
 local toggleState = Instance.new("BindableEvent")
 
-local function HookTester()
+local function HookTester(): React.ReactNode
 	local state, setState = React.useState(false)
 	local prev = usePrevious(state)
 
@@ -26,9 +26,9 @@ local function HookTester()
 		end
 	end)
 
-	return React.createElement("TextLabel", {
+	return (React.createElement("TextLabel", {
 		Text = tostring(prev),
-	})
+	}) :: unknown) :: React.ReactNode
 end
 
 afterEach(function()

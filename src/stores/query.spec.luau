@@ -1,7 +1,7 @@
 local JestGlobals = require("@pkg/JestGlobals")
 
-local isStoryModule = require("@root/isStoryModule")
-local isStorybookModule = require("@root/isStorybookModule")
+local isStoryModule = require("@root/validation/isStoryModule")
+local isStorybookModule = require("@root/validation/isStorybookModule")
 local new = require("@root/test-utils/new")
 local types = require("@root/types")
 local waitFor = require("@root/test-utils/waitFor")

@@ -4,7 +4,7 @@ local ReactRoblox = require("@pkg/ReactRoblox")
 
 local ControlTypes = require("@root/controls/ControlTypes")
 local createStory = require("@root/test-utils/createStory")
-local render = require("@root/render")
+local mountStory = require("@root/mountStory")
 local types = require("@root/types")
 
 local beforeEach = JestGlobals.beforeEach
@@ -33,18 +33,25 @@ local function ButtonStory(props: {
 	controls: {
 		isDisabled: boolean?,
 	},
-})
-	return React.createElement("TextButton", {
-		Text = if props.controls.isDisabled then "Disabled" else "Enabled",
-	})
+}): React.ReactNode
+	return (
+		React.createElement("TextButton", {
+			Text = if props.controls.isDisabled then "Disabled" else "Enabled",
+		}) :: unknown
+	) :: React.ReactNode
 end
 
-local ButtonStoryClassComponent = React.Component:extend("ButtonStoryClassComponent")
+local ButtonStoryClassComponent = (
+	React.Component :: { extend: (self: unknown, name: string) -> { [string]: unknown } }
+):extend("ButtonStoryClassComponent")
 
-function ButtonStoryClassComponent:render()
-	return React.createElement("TextButton", {
-		Text = if self.props.controls.isDisabled then "Disabled" else "Enabled",
-	})
+function ButtonStoryClassComponent:render(): React.ReactNode
+	local selfProps = self.props :: { controls: { isDisabled: boolean? } }
+	return (
+		React.createElement("TextButton", {
+			Text = if selfProps.controls.isDisabled then "Disabled" else "Enabled",
+		}) :: unknown
+	) :: React.ReactNode
 end
 
 local container: Folder
@@ -55,7 +62,7 @@ end)
 
 test("render a functional componnet", function()
 	local story = createReactStory(ButtonStory)
-	render(container, story)
+	mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -70,7 +77,7 @@ test("render a functional componnet", function()
 end)
 
 test("render a class component", function()
-	render(container, createReactStory(ButtonStoryClassComponent))
+	mountStory(container, createReactStory(ButtonStoryClassComponent))
 
 	act(function()
 		task.wait()
@@ -91,7 +98,7 @@ test("render an element", function()
 		},
 	}))
 
-	render(container, story)
+	mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -109,7 +116,7 @@ test("pass controls as props", function()
 		isDisabled = true,
 	} :: StoryControlsSchema
 
-	render(container, story)
+	mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -127,7 +134,7 @@ test("update the component on arg changes", function()
 		isDisabled = true,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -154,7 +161,7 @@ test("renders primitives", function()
 		Text = "Hello, World",
 	}))
 
-	render(container, story)
+	mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -174,7 +181,7 @@ test("lifecycle", function()
 		isDisabled = false,
 	} :: StoryControlsSchema
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	act(function()
 		task.wait()
@@ -227,7 +234,7 @@ test("unmounting runs effect cleanups", function()
 		})
 	end
 
-	local lifecycle = render(container, createReactStory(StoryWithEffect))
+	local lifecycle = mountStory(container, createReactStory(StoryWithEffect))
 
 	act(function()
 		task.wait()
@@ -262,15 +269,16 @@ describe("middleware", function()
 		local story = createReactStory(StoryThatNeedsContext)
 
 		story.storybook.mapStory = function(element)
-			local component = element :: React.FC<StoryProps>
+			local component = element :: React.FC<StoryProps?>
 			return function(props)
+				local child = (React.createElement(component, props) :: unknown) :: React.ReactNode
 				return React.createElement(ThemeContext.Provider, {
 					value = "Dark",
-				}, React.createElement(component, props))
+				}, child)
 			end
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		act(function()
 			task.wait()
@@ -304,15 +312,16 @@ describe("middleware", function()
 		} :: StoryControlsSchema
 
 		story.storybook.mapStory = function(element)
-			local component = element :: React.FC<StoryProps>
+			local component = element :: React.FC<StoryProps?>
 			return function(props)
+				local child = (React.createElement(component, props) :: unknown) :: React.ReactNode
 				return React.createElement(ThemeContext.Provider, {
 					value = "Dark",
-				}, React.createElement(component, props))
+				}, child)
 			end
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		act(function()
 			task.wait()
@@ -350,7 +359,7 @@ describe("middleware", function()
 			return table.clone(storyDefinition :: LoadedStory<unknown>)
 		end
 
-		local lifecycle = render(container, story)
+		local lifecycle = mountStory(container, story)
 
 		act(function()
 			task.wait()
@@ -387,7 +396,7 @@ describe("middleware", function()
 			return mapped
 		end
 
-		render(container, story)
+		mountStory(container, story)
 
 		act(function()
 			task.wait()
@@ -404,7 +413,7 @@ test("updating a pre-created element story does not error", function()
 		Text = "Hello, World",
 	}))
 
-	local lifecycle = render(container, story)
+	local lifecycle = mountStory(container, story)
 
 	act(function()
 		task.wait()
