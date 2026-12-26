@@ -42,7 +42,8 @@ local function createFusionRenderer(packages: Packages): StoryRenderer<Instance>
 
 		-- Fusion 0.2 attaches a strict `__index` metatable that throws on missing
 		-- keys, so probing for Fusion v3's `scoped` must bypass `__index`.
-		local scoped = rawget(Fusion :: { [string]: unknown }, "scoped") :: ((self: unknown) -> FusionScope)?
+		local scoped =
+			rawget((Fusion :: unknown) :: { [string]: unknown }, "scoped") :: ((self: unknown) -> FusionScope)?
 		if not scope and scoped then
 			-- Fusion V3
 			scope = scoped(Fusion)
