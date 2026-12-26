@@ -1,4 +1,4 @@
-local isStorybookModule = require("@root/isStorybookModule")
+local isStorybookModule = require("@root/validation/isStorybookModule")
 
 --[=[
 	Discovers all Storybook modules that are descendants of `parent`.

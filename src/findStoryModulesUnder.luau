@@ -1,4 +1,4 @@
-local isStoryModule = require("@root/isStoryModule")
+local isStoryModule = require("@root/validation/isStoryModule")
 
 local function findStoryModulesUnder(parent: Instance): { ModuleScript }
 	local candidates = (parent:QueryDescendants("ModuleScript") :: unknown) :: { ModuleScript }

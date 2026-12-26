@@ -48,10 +48,12 @@ local useStories = require("@root/react/useStories")
 	return StoryView
 	```
 
+	@deprecated v1.20.0 -- Use `requestStoryModule` and `getStoryModuleRecord` with `ReactCharm.useSignalState` instead.
 	@tag React
 	@tag Story
 	@within Storyteller
 ]=]
+@deprecated
 local function useStory(
 	module: ModuleScript,
 	storybook: types.LoadedStorybook,
