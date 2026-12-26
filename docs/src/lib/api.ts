@@ -47,7 +47,7 @@ export interface TableIndexer {
 }
 
 export interface TypePackExpr {
-  tag: "list" | "variadic" | "generic";
+  tag: "Explicit" | "Variadic" | "Generic";
   types?: TypeExpr[];
   tail?: TypePackExpr;
   type?: TypeExpr;
@@ -57,23 +57,15 @@ export interface TypePackExpr {
 
 export interface TypeExpr {
   tag:
-    | "reference"
-    | "singleton"
-    | "nil"
-    | "boolean"
-    | "number"
-    | "string"
-    | "any"
-    | "unknown"
-    | "never"
-    | "optional"
-    | "union"
-    | "intersection"
-    | "array"
-    | "table"
-    | "function"
-    | "typeof"
-    | "error";
+    | "Reference"
+    | "Singleton"
+    | "Optional"
+    | "Union"
+    | "Intersection"
+    | "Array"
+    | "Table"
+    | "Function"
+    | "Typeof";
   prefix?: string;
   name?: string;
   displayName?: string;
@@ -230,7 +222,7 @@ export function resolveSymbolUrl(name: string): string | undefined {
 }
 
 export function getExportKind(exp: ValueExport): "function" | "enum" | "value" {
-  if (exp.type.tag === "function") return "function";
+  if (exp.type.tag === "Function") return "function";
   if (exp.category === "Enums") return "enum";
   return "value";
 }
@@ -265,13 +257,14 @@ export function formatGenericsPlain(generics?: GenericParam[]): string {
 
 export function formatTypePackPlain(pack?: TypePackExpr): string {
   if (!pack) return "()";
-  if (pack.tag === "variadic") {
+  if (pack.tag === "Variadic") {
     return `...${pack.type ? formatTypePlain(pack.type) : "unknown"}`;
   }
-  if (pack.tag === "generic") {
+  if (pack.tag === "Generic") {
     return `${pack.displayName ?? pack.name ?? "T"}...`;
   }
-  const items = (pack.types ?? []).map((t) => formatTypePlain(t));
+  const rawTypes = Array.isArray(pack.types) ? pack.types : [];
+  const items = rawTypes.map((t) => formatTypePlain(t));
   if (pack.tail) {
     items.push(formatTypePackPlain(pack.tail));
   }
@@ -282,18 +275,10 @@ export function formatTypePackPlain(pack?: TypePackExpr): string {
 
 export function formatTypePlain(expr: TypeExpr): string {
   switch (expr.tag) {
-    case "nil":
-    case "boolean":
-    case "number":
-    case "string":
-    case "any":
-    case "unknown":
-    case "never":
-      return expr.tag;
-    case "singleton":
+    case "Singleton":
       if (typeof expr.value === "string") return JSON.stringify(expr.value);
       return String(expr.value);
-    case "reference": {
+    case "Reference": {
       const base = expr.prefix
         ? `${expr.prefix}.${expr.displayName ?? expr.name ?? ""}`
         : (expr.displayName ?? expr.name ?? "");
@@ -302,22 +287,22 @@ export function formatTypePlain(expr: TypeExpr): string {
       }
       return base;
     }
-    case "optional": {
+    case "Optional": {
       if (!expr.inner) return "nil";
       const inner = formatTypePlain(expr.inner);
       const needsParens =
-        expr.inner.tag === "union" ||
-        expr.inner.tag === "intersection" ||
-        expr.inner.tag === "function";
+        expr.inner.tag === "Union" ||
+        expr.inner.tag === "Intersection" ||
+        expr.inner.tag === "Function";
       return needsParens ? `(${inner})?` : `${inner}?`;
     }
-    case "union":
+    case "Union":
       return (expr.members ?? []).map(formatTypePlain).join(" | ");
-    case "intersection":
+    case "Intersection":
       return (expr.members ?? []).map(formatTypePlain).join(" & ");
-    case "array":
+    case "Array":
       return `{ ${expr.inner ? formatTypePlain(expr.inner) : "unknown"} }`;
-    case "table": {
+    case "Table": {
       const parts: string[] = [];
       if (expr.indexer) {
         const access = expr.indexer.access ? `${expr.indexer.access} ` : "";
@@ -336,7 +321,7 @@ export function formatTypePlain(expr: TypeExpr): string {
       if (parts.length === 0) return "{}";
       return `{ ${parts.join(", ")} }`;
     }
-    case "function": {
+    case "Function": {
       const generics = formatGenericsPlain(expr.generics);
       const params = (expr.params ?? []).map((param) =>
         param.name ? `${param.name}: ${formatTypePlain(param.type)}` : formatTypePlain(param.type)
@@ -347,7 +332,7 @@ export function formatTypePlain(expr: TypeExpr): string {
       const returns = formatTypePackPlain(expr.returns);
       return `${generics}(${params.join(", ")}) -> ${returns}`;
     }
-    case "typeof":
+    case "Typeof":
       return `typeof(${expr.raw ?? ""})`;
     default:
       return expr.raw ?? "unknown";
@@ -356,19 +341,11 @@ export function formatTypePlain(expr: TypeExpr): string {
 
 export function renderTypeHtml(expr: TypeExpr): string {
   switch (expr.tag) {
-    case "nil":
-    case "boolean":
-    case "number":
-    case "string":
-    case "any":
-    case "unknown":
-    case "never":
-      return escapeHtml(expr.tag);
-    case "singleton":
+    case "Singleton":
       return escapeHtml(
         typeof expr.value === "string" ? JSON.stringify(expr.value) : String(expr.value)
       );
-    case "reference": {
+    case "Reference": {
       const display = expr.displayName ?? expr.name ?? "";
       const fullName = expr.prefix ? `${expr.prefix}.${display}` : display;
       const href = resolveSymbolUrl(display) ?? resolveSymbolUrl(fullName);
@@ -381,22 +358,22 @@ export function renderTypeHtml(expr: TypeExpr): string {
       }
       return linked;
     }
-    case "optional": {
+    case "Optional": {
       if (!expr.inner) return "nil";
       const inner = renderTypeHtml(expr.inner);
       const needsParens =
-        expr.inner.tag === "union" ||
-        expr.inner.tag === "intersection" ||
-        expr.inner.tag === "function";
+        expr.inner.tag === "Union" ||
+        expr.inner.tag === "Intersection" ||
+        expr.inner.tag === "Function";
       return needsParens ? `(${inner})?` : `${inner}?`;
     }
-    case "union":
+    case "Union":
       return (expr.members ?? []).map(renderTypeHtml).join(" | ");
-    case "intersection":
+    case "Intersection":
       return (expr.members ?? []).map(renderTypeHtml).join(" &amp; ");
-    case "array":
+    case "Array":
       return `{ ${expr.inner ? renderTypeHtml(expr.inner) : "unknown"} }`;
-    case "table": {
+    case "Table": {
       const parts: string[] = [];
       if (expr.indexer) {
         const access = expr.indexer.access ? `${escapeHtml(expr.indexer.access)} ` : "";
@@ -415,7 +392,7 @@ export function renderTypeHtml(expr: TypeExpr): string {
       if (parts.length === 0) return "{}";
       return `{ ${parts.join(", ")} }`;
     }
-    case "function": {
+    case "Function": {
       const generics = expr.generics?.length
         ? `&lt;${expr.generics.map((g) => escapeHtml(formatGenericParam(g))).join(", ")}&gt;`
         : "";
@@ -430,7 +407,7 @@ export function renderTypeHtml(expr: TypeExpr): string {
       const returns = renderTypePackHtml(expr.returns);
       return `${generics}(${params.join(", ")}) -&gt; ${returns}`;
     }
-    case "typeof":
+    case "Typeof":
       return `typeof(${escapeHtml(expr.raw ?? "")})`;
     default:
       return escapeHtml(expr.raw ?? "unknown");
@@ -439,13 +416,14 @@ export function renderTypeHtml(expr: TypeExpr): string {
 
 export function renderTypePackHtml(pack?: TypePackExpr): string {
   if (!pack) return "()";
-  if (pack.tag === "variadic") {
+  if (pack.tag === "Variadic") {
     return `...${pack.type ? renderTypeHtml(pack.type) : "unknown"}`;
   }
-  if (pack.tag === "generic") {
+  if (pack.tag === "Generic") {
     return `${escapeHtml(pack.displayName ?? pack.name ?? "T")}...`;
   }
-  const items = (pack.types ?? []).map(renderTypeHtml);
+  const rawTypes = Array.isArray(pack.types) ? pack.types : [];
+  const items = rawTypes.map(renderTypeHtml);
   if (pack.tail) {
     items.push(renderTypePackHtml(pack.tail));
   }
@@ -455,7 +433,7 @@ export function renderTypePackHtml(pack?: TypePackExpr): string {
 }
 
 export function formatValueDeclaration(exp: ValueExport): string {
-  if (exp.type.tag === "function") {
+  if (exp.type.tag === "Function") {
     const generics = formatGenericsPlain(exp.type.generics);
     const params = (exp.type.params ?? []).map((param, idx) => {
       const label = param.name || `arg${idx + 1}`;
@@ -476,7 +454,7 @@ export function formatValueDeclaration(exp: ValueExport): string {
     ].join("\n");
   }
 
-  if (exp.type.tag === "table" && exp.type.properties) {
+  if (exp.type.tag === "Table" && exp.type.properties) {
     const entries = Object.values(exp.type.properties).sort((a, b) =>
       a.name.localeCompare(b.name)
     );
@@ -495,7 +473,7 @@ export function formatValueDeclaration(exp: ValueExport): string {
 export function formatTypeDeclaration(typeExp: TypeExport): string {
   const generics = formatGenericsPlain(typeExp.generics);
 
-  if (typeExp.type.tag === "table") {
+  if (typeExp.type.tag === "Table") {
     const lines: string[] = [];
     if (typeExp.type.indexer) {
       const access = typeExp.type.indexer.access ? `${typeExp.type.indexer.access} ` : "";
@@ -517,7 +495,7 @@ export function formatTypeDeclaration(typeExp: TypeExport): string {
   }
 
   if (
-    typeExp.type.tag === "union" &&
+    typeExp.type.tag === "Union" &&
     typeExp.type.members &&
     typeExp.type.members.length >= 4 &&
     typeExp.signature.length > 80
@@ -529,6 +507,13 @@ export function formatTypeDeclaration(typeExp: TypeExport): string {
   }
 
   return `export type ${typeExp.name}${generics} = ${typeExp.signature}`;
+}
+
+export function formatSummaryHtml(summary: string): string {
+  const cleaned = summary
+    .replace(/\[([^\]]+)\]\([^)]+\)/g, "$1")
+    .replace(/(?<!\!)\[([A-Za-z_][A-Za-z0-9_.]*)\](?!\(|\[)/g, "`$1`");
+  return marked.parseInline(cleaned, { async: false });
 }
 
 function rewriteDocLinks(markdown: string): string {

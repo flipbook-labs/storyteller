@@ -22,11 +22,11 @@ const kind = getExportKind(exportItem);
 const declaration = formatValueDeclaration(exportItem);
 const sourceUrl = getSourceUrl(exportItem.location);
 const tags = getDisplayTags(exportItem.doc);
-const params = exportItem.type.tag === "function" ? (exportItem.type.params ?? []) : [];
-const hasVararg = exportItem.type.tag === "function" && Boolean(exportItem.type.vararg);
-const returns = exportItem.type.tag === "function" ? exportItem.type.returns : undefined;
+const params = exportItem.type.tag === "Function" ? (exportItem.type.params ?? []) : [];
+const hasVararg = exportItem.type.tag === "Function" && Boolean(exportItem.type.vararg);
+const returns = exportItem.type.tag === "Function" ? exportItem.type.returns : undefined;
 const tableProps =
-  exportItem.type.tag === "table" && exportItem.type.properties
+  exportItem.type.tag === "Table" && exportItem.type.properties
     ? Object.values(exportItem.type.properties).sort((a, b) => a.name.localeCompare(b.name))
     : [];
 ---

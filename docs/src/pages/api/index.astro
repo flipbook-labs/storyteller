@@ -5,6 +5,7 @@ import {
   api,
   BASE_PATH,
   formatGenericsPlain,
+  formatSummaryHtml,
   getCategories,
   getExportKind,
   getSortedTypes,
@@ -56,10 +57,13 @@ const headings = [
 
   {
     categories.map((group) => (
-      <section>
-        <h2 id={`category-${group.slug}`}>
-          <a href={`${BASE_PATH}/api/${group.slug}/`}>{group.name}</a>
-        </h2>
+      <section class="api-category-section">
+        <div class="api-category-header">
+          <h2 id={`category-${group.slug}`}>{group.name}</h2>
+          <a class="api-category-link" href={`${BASE_PATH}/api/${group.slug}/`}>
+            View section →
+          </a>
+        </div>
         <div class="api-card-grid">
           {group.exports.map((exp) => {
             const kind = getExportKind(exp);
@@ -69,7 +73,9 @@ const headings = [
                   <span class="api-card-name">{exp.name}</span>
                   <span class={`api-badge api-badge--${kind}`}>{kind}</span>
                 </div>
-                {exp.doc?.summary && <p class="api-card-summary">{exp.doc.summary}</p>}
+                {exp.doc?.summary && (
+                  <p class="api-card-summary" set:html={formatSummaryHtml(exp.doc.summary)} />
+                )}
                 <code class="api-card-sig">{exp.signature}</code>
               </a>
             );
@@ -79,10 +85,13 @@ const headings = [
     ))
   }
 
-  <section>
-    <h2 id="exported-types">
-      <a href={`${BASE_PATH}/api/types/`}>Exported Types</a>
-    </h2>
+  <section class="api-category-section">
+    <div class="api-category-header">
+      <h2 id="exported-types">Exported Types</h2>
+      <a class="api-category-link" href={`${BASE_PATH}/api/types/`}>
+        View all →
+      </a>
+    </div>
     <table class="api-subtable">
       <thead>
         <tr>

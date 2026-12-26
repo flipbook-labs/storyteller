@@ -20,10 +20,10 @@ const generics = formatGenericsPlain(typeItem.generics);
 const declaration = formatTypeDeclaration(typeItem);
 const sourceUrl = getSourceUrl(typeItem.location);
 const tableProps =
-  typeItem.type.tag === "table" && typeItem.type.properties
+  typeItem.type.tag === "Table" && typeItem.type.properties
     ? Object.values(typeItem.type.properties).sort((a, b) => a.name.localeCompare(b.name))
     : [];
-const indexer = typeItem.type.tag === "table" ? typeItem.type.indexer : undefined;
+const indexer = typeItem.type.tag === "Table" ? typeItem.type.indexer : undefined;
 ---
 
 <section class="api-symbol">
