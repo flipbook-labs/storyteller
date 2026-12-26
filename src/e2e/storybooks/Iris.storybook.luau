@@ -1,10 +1,11 @@
 local Iris = require("@pkg/Iris")
 
-local Root = script:FindFirstAncestor("e2e")
+local Root = assert(script:FindFirstAncestor("e2e"), "expected e2e ancestor")
+local stories = assert(Root:FindFirstChild("stories"), "expected stories folder")
 
 return {
 	storyRoots = {
-		Root.stories.iris,
+		stories:FindFirstChild("iris"),
 	},
 	packages = {
 		Iris = Iris,

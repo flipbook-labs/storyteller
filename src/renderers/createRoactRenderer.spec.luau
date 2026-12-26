@@ -215,7 +215,7 @@ describe("middleware", function()
 		local story = createRoactStory(StoryThatNeedsContext)
 
 		story.storybook.mapStory = function(element)
-			return function(props)
+			return function(props: types.StoryProps): unknown
 				return Roact.createElement(ThemeContext.Provider, {
 					value = "Dark",
 				}, Roact.createElement(element, props))
@@ -255,7 +255,7 @@ describe("middleware", function()
 		} :: StoryControlsSchema
 
 		story.storybook.mapStory = function(element)
-			return function(props)
+			return function(props: types.StoryProps): unknown
 				return Roact.createElement(ThemeContext.Provider, {
 					value = "Dark",
 				}, Roact.createElement(element, props))

@@ -7,7 +7,7 @@ type StoryRenderer<T> = types.StoryRenderer<T>
 
 -- Storybooks supply their own copy of Vide, so these types describe only the
 -- parts of it that this renderer uses.
-type Packages = {
+export type Packages = {
 	Vide: {
 		source: (initialValue: unknown) -> VideSource,
 		mount: (component: () -> unknown, target: Instance) -> () -> (),
@@ -57,14 +57,17 @@ local function createVideRenderer(packages: Packages): StoryRenderer<Instance>
 
 		local mapStory = if story.storybook then story.storybook.mapStory else nil
 
-		stopVide = Vide.mount(function()
+		stopVide = Vide.mount(function(): unknown
 			if mapStory then
-				return mapStory(story.story)(props)
+				local mapped: unknown = mapStory(story.story)(props)
+				return mapped
 			elseif typeof(story.story) == "Instance" then
 				return story.story
-			else
-				return story.story(props)
+			elseif typeof(story.story) == "function" then
+				local rendered: unknown = story.story(props)
+				return rendered
 			end
+			return nil
 		end, container)
 	end
 

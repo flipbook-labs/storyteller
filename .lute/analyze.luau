@@ -37,7 +37,6 @@ local function analyzeLuauSource()
 		`--defs={globalDefsPath}`,
 		"--settings=./.vscode/settings.json",
 		"--platform=standard",
-		"--flag:LuauSolverV2=true",
 		project.SCRIPTS_PATH,
 	})
 end
@@ -51,19 +50,32 @@ local function analyzeRobloxSource()
 		project.SOURCEMAP_PATH,
 	})
 
-	-- Storyteller's Roblox source and its React 17 and Jest dependencies do not
-	-- check under Luau's new type solver, which luau-lsp enables by default.
 	run("luau-lsp", {
 		"analyze",
 		`--sourcemap={project.SOURCEMAP_PATH}`,
 		`--defs={globalDefsPath}`,
 		"--settings=./.vscode/settings.json",
-		"--flag:LuauSolverV2=false",
 		project.SOURCE_PATH,
 	})
 
 	if args:has("include-build") then
-		logger.debug("including the local build in analysis")
+		logger.info("analyzing local build")
+		run("luau-lsp", {
+			"analyze",
+			`--sourcemap={project.SOURCEMAP_PATH}`,
+			`--defs={globalDefsPath}`,
+			`--ignore="**/_Index/**"`,
+			project.BUILD_PATH,
+		})
+
+		--[[
+			Downstream consumers like Flipbook install the built package and still
+			type check with Luau's legacy solver. `luau-lsp` runs the new solver by
+			default, which can accept types the legacy solver rejects. Checking the
+			build again with `LuauSolverV2=false` catches those errors
+			(flipbook-labs/storyteller#262).
+		]]
+		logger.info("analyzing local build with legacy type solver")
 		run("luau-lsp", {
 			"analyze",
 			`--sourcemap={project.SOURCEMAP_PATH}`,

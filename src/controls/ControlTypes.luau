@@ -9,13 +9,13 @@ export type StoryControlValue = boolean | number | string | Color3 | DateTime | 
 type TostringFn<T = StoryControlValue> = (value: T) -> string
 type SortFn<T = StoryControlValue> = (a: T, b: T) -> boolean
 
-type BaseControl<T> = {
-	type: ControlType,
-	default: T?,
+type BaseControl<Type, Value> = {
+	type: Type,
+	default: Value?,
 }
 
-type BaseNumberControl = {
-	type: ControlType,
+type BaseNumberControl<Type> = {
+	type: Type,
 	default: number?,
 	step: number?,
 	range: NumberRange?,
@@ -33,14 +33,14 @@ type SelectManyOptions<T = StoryControlValue> = {
 	sort: SortFn<T>?,
 }
 
-export type BooleanControl = BaseControl<boolean>
-export type StringControl = BaseControl<string>
-export type NumberControl = BaseNumberControl
-export type SliderControl = BaseNumberControl
-export type ColorControl = BaseControl<Color3>
+export type BooleanControl = BaseControl<"Boolean", boolean>
+export type StringControl = BaseControl<"String", string>
+export type NumberControl = BaseNumberControl<"Number">
+export type SliderControl = BaseNumberControl<"Slider">
+export type ColorControl = BaseControl<"Color", Color3>
 export type ColourControl = ColorControl
-export type DateControl = BaseControl<DateTime>
-export type ObjectControl = BaseControl<Instance>
+export type DateControl = BaseControl<"Date", DateTime>
+export type ObjectControl = BaseControl<"Object", Instance>
 
 --[[
 	List controls carry invariant `items: { T }` tables and contravariant
@@ -55,7 +55,7 @@ export type DefaultListControlItem = any
 
 export type SelectOptions<T = StoryControlValue> = SelectOneOptions<T>
 export type SelectControl<T = DefaultListControlItem> = {
-	type: ControlType,
+	type: "Select",
 	items: { T },
 	default: T?,
 	tostring: TostringFn<T>?,
@@ -64,7 +64,7 @@ export type SelectControl<T = DefaultListControlItem> = {
 
 export type RadioOptions<T = StoryControlValue> = SelectOneOptions<T>
 export type RadioControl<T = DefaultListControlItem> = {
-	type: ControlType,
+	type: "Radio",
 	items: { T },
 	default: T?,
 	tostring: TostringFn<T>?,
@@ -73,7 +73,7 @@ export type RadioControl<T = DefaultListControlItem> = {
 
 export type MultiSelectOptions<T = StoryControlValue> = SelectManyOptions<T>
 export type MultiSelectControl<T = DefaultListControlItem> = {
-	type: ControlType,
+	type: "MultiSelect",
 	items: { T },
 	default: { T }?,
 	tostring: TostringFn<T>?,
@@ -82,7 +82,7 @@ export type MultiSelectControl<T = DefaultListControlItem> = {
 
 export type CheckOptions<T = StoryControlValue> = SelectManyOptions<T>
 export type CheckControl<T = DefaultListControlItem> = {
-	type: ControlType,
+	type: "Check",
 	items: { T },
 	default: { T }?,
 	tostring: TostringFn<T>?,

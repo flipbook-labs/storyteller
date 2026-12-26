@@ -13,8 +13,9 @@ return {
 		return New("TextLabel")({
 			AutomaticSize = Enum.AutomaticSize.XY,
 			Parent = props.target,
-			Text = Computed(function()
-				return props.controls.label:get()
+			Text = Computed(function(): unknown
+				local text: unknown = props.controls.label:get()
+				return text
 			end),
 			TextSize = 16,
 		})

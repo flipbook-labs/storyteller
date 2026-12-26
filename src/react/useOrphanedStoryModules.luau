@@ -65,8 +65,9 @@ local function useOrphanedStoryModules(parent: Instance?): { ModuleScript }
 
 	return useMemo(function()
 		if parent then
-			return Sift.List.filter(orphanedStoryModules, function(orphanedStoryModule)
-				return orphanedStoryModule:IsDescendantOf(parent)
+			local root = parent
+			return Sift.List.filter(orphanedStoryModules, function(orphanedStoryModule: ModuleScript)
+				return orphanedStoryModule:IsDescendantOf(root)
 			end)
 		end
 

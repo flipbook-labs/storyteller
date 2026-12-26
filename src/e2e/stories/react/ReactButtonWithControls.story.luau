@@ -1,9 +1,11 @@
 local React = require("@pkg/React")
 
-local function ReactButton(props)
-	return React.createElement("TextButton", {
-		Text = if props.isDisabled then "Disabled" else "Enabled",
-	})
+local function ReactButton(props: { isDisabled: boolean }): React.ReactNode
+	return (
+		React.createElement("TextButton", {
+			Text = if props.isDisabled then "Disabled" else "Enabled",
+		}) :: unknown
+	) :: React.ReactNode
 end
 
 local controls = {

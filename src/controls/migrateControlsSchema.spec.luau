@@ -252,7 +252,7 @@ describe("readable validation errors", function()
 	end)
 
 	test("dispatches to a narrow validator for every ControlType", function()
-		for _, controlType in ControlType do
+		for _, controlType in ControlType :: { [string]: ControlTypes.ControlType } do
 			local message = expectReadableError({
 				sample = {
 					type = controlType,

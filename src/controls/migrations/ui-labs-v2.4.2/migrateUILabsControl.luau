@@ -45,9 +45,14 @@ local function migrateUILabsControl(control: UILabsControl): StoryControl?
 		}
 		return migrated
 	elseif control.Type == "EnumList" then
+		local items: { StoryControlValue } = {}
+		for _, key in Sift.List.sort(Sift.Dictionary.keys(control.List)) do
+			table.insert(items, key)
+		end
+
 		local migrated: SelectControl = {
 			type = ControlType.Select,
-			items = Sift.List.sort(Sift.Dictionary.keys(control.List)),
+			items = items,
 			default = control.DefIndex,
 		}
 		return migrated

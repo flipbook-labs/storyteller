@@ -19,7 +19,7 @@ test("migrates a Storyteller v1.5.0 controls schema", function()
 			Enum.Font.BuilderSans,
 			Enum.Font.BuilderSansBold,
 			Enum.Font.BuilderSansExtraBold,
-		} :: { EnumItem },
+		} :: { types.StoryControl },
 	}
 
 	local migrated = migrateStorytellerControlsSchema(schema)

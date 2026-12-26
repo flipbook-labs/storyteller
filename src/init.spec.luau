@@ -26,7 +26,7 @@ test("Storyteller can be required in a ModuleLoader context", function()
 
 	local required: unknown
 	expect(function()
-		required = loader.require(script.Parent)
+		required = loader.require(script.Parent :: ModuleScript)
 	end).never.toThrow()
 
 	expect(required).toBeDefined()
@@ -105,7 +105,7 @@ test("exports generic list controls and authoring types that preserve options", 
 	}
 
 	local noCleanupStory: Storyteller.Story = {
-		story = function(target: Instance, _props: Storyteller.StoryProps)
+		story = function(target: Instance, _props: Storyteller.StoryProps): ()
 			target.Name = "Mounted"
 		end,
 	}
@@ -147,7 +147,7 @@ test("exports generic list controls and authoring types that preserve options", 
 		stories = {
 			defaultStory,
 			noCleanupStory,
-		},
+		} :: { Storyteller.StoryEntry },
 	}
 	local storyModule: Storyteller.StoryModule = storyGroup
 

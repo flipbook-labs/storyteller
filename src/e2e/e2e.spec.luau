@@ -20,13 +20,14 @@ local test = JestGlobals.test
 
 type StoryControls = ControlTypes.StoryControls
 
-local storybookModules = findStorybookModules(script.Parent.storybooks)
+local storybooks = assert((script.Parent :: Instance):FindFirstChild("storybooks"), "expected storybooks folder")
+local storybookModules = findStorybookModules(storybooks)
 
 local EXCLUDED_FROM_CONFORMANCE = {
-	script.Parent.storybooks["Hoarcekat.storybook"],
+	storybooks:FindFirstChild("Hoarcekat.storybook"),
 	-- Iris is immediate-mode and cannot produce the top-level TextButton the
 	-- conformance tests expect, so its stories are exempt.
-	script.Parent.storybooks["Iris.storybook"],
+	storybooks:FindFirstChild("Iris.storybook"),
 }
 
 test("pin number of storybooks", function()
@@ -42,7 +43,7 @@ describeEach(storybookModules)("e2e %s", function(storybookModule)
 		container = Instance.new("Folder")
 	end)
 
-	local function afterRender<T>(story: types.Story<T>)
+	local function afterRender<T>(story: types.LoadedStory<T>)
 		local packages = if story then story.packages else storybook.packages
 
 		if packages and packages.React and packages.ReactRoblox then

@@ -17,9 +17,14 @@ local types = require("@root/types")
 local function findOrphanedStoryModules(parent: Instance, storybooks: { types.LoadedStorybook }): { ModuleScript }
 	local storyModules = findStoryModules(parent)
 
-	local storyRoots = Sift.Array.reduce(storybooks, function(accumulated: { Instance }, storybook)
-		return Sift.Array.join(accumulated, storybook.storyRoots)
-	end, {})
+	local initialRoots: { Instance } = {}
+	local storyRoots = Sift.Array.reduce(
+		storybooks,
+		function(accumulated: { Instance }, storybook: types.LoadedStorybook): { Instance }
+			return Sift.Array.join(accumulated, storybook.storyRoots) :: { Instance }
+		end,
+		initialRoots
+	)
 
 	local orphans: { ModuleScript } = {}
 

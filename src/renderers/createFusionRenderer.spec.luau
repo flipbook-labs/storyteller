@@ -117,6 +117,7 @@ describe("Fusion 0.3.0", function()
 
 		local prevElement = element
 		element = container:FindFirstChildWhichIsA("TextButton")
+		assert(element, "no element found")
 		expect(element).toBe(prevElement)
 
 		task.wait()
@@ -333,6 +334,7 @@ describe("Fusion 0.2.0", function()
 
 		local prevElement = element
 		element = container:FindFirstChildWhichIsA("TextButton")
+		assert(element, "no element found")
 		expect(element).toBe(prevElement)
 
 		task.wait()

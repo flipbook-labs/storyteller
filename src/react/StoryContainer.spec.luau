@@ -23,6 +23,10 @@ local container: Folder
 local root: ReactRoblox.RootType
 local storyModule: ModuleScript
 
+local function asNode(element: unknown): React.ReactNode
+	return element :: React.ReactNode
+end
+
 beforeEach(function()
 	container = Instance.new("Folder")
 
@@ -33,7 +37,7 @@ beforeEach(function()
 end)
 
 test("render and unmount a basic Frame", function()
-	local story = createStory({
+	local story = createStory<<unknown>>({
 		story = function()
 			local frame = Instance.new("Frame")
 			frame.Name = "TestFrame"
@@ -45,9 +49,9 @@ test("render and unmount a basic Frame", function()
 	})
 
 	act(function()
-		root:render(React.createElement(StoryContainer, {
+		root:render(asNode(React.createElement(StoryContainer, {
 			story = story,
-		}))
+		})))
 	end)
 
 	expect(container:FindFirstChild("TestFrame", true)).toBeDefined()
@@ -63,7 +67,7 @@ describe("controls", function()
 	test("controls get overlaid on the ControlsSchema", function()
 		local storyProps: types.StoryProps
 
-		local story = createStory({
+		local story = createStory<<unknown>>({
 			controls = {
 				foo = true,
 				bar = "Hello, World!",
@@ -79,9 +83,9 @@ describe("controls", function()
 		})
 
 		act(function()
-			root:render(React.createElement(StoryContainer, {
+			root:render(asNode(React.createElement(StoryContainer, {
 				story = story,
-			}))
+			})))
 		end)
 
 		expect(storyProps).toBeDefined()
@@ -94,13 +98,13 @@ describe("controls", function()
 		})
 
 		act(function()
-			root:render(React.createElement(StoryContainer, {
+			root:render(asNode(React.createElement(StoryContainer, {
 				story = story,
 				controls = {
 					foo = false,
 					font = Enum.Font.GothamBold,
 				} :: StoryControls,
-			}))
+			})))
 		end)
 
 		expect(storyProps.controls).toMatchObject({
@@ -113,7 +117,7 @@ describe("controls", function()
 	test("component updates when controls change", function()
 		local storyProps: types.StoryProps
 
-		local story = createStory({
+		local story = createStory<<unknown>>({
 			controls = {
 				foo = true,
 				bar = "Hello, World!",
@@ -131,18 +135,18 @@ describe("controls", function()
 			bar = "Hello, World!",
 		}
 
-		local function Wrapper()
+		local function Wrapper(): React.ReactNode
 			local storyControls: StoryControls
 			storyControls, setControls = React.useState(initialControls)
 
-			return React.createElement(StoryContainer, {
+			return asNode(React.createElement(StoryContainer, {
 				story = story,
 				controls = storyControls,
-			})
+			}))
 		end
 
 		act(function()
-			root:render(React.createElement(Wrapper))
+			root:render(asNode(React.createElement(Wrapper)))
 		end)
 
 		local snapshot = storyProps
@@ -165,23 +169,23 @@ describe("extraProps", function()
 	test("extraProps get combined to StoryProps", function()
 		local storyProps: types.StoryProps
 
-		local story = createStory({
+		local story = createStory<<unknown>>({
 			story = function(_storyProps)
 				storyProps = _storyProps
 				return nil
 			end,
 		})
 
-		local extraProps = {
+		local extraProps: types.ExtraStoryProps = {
 			theme = "Dark",
 			locale = "en-us",
 		}
 
 		act(function()
-			root:render(React.createElement(StoryContainer, {
+			root:render(asNode(React.createElement(StoryContainer, {
 				story = story,
 				extraProps = extraProps,
-			}))
+			})))
 		end)
 
 		expect(storyProps).toBeDefined()
@@ -199,7 +203,7 @@ describe("extraProps", function()
 	test("extraProps cannot override certain default props", function()
 		local storyProps: types.StoryProps
 
-		local story = createStory({
+		local story = createStory<<unknown>>({
 			story = function(_storyProps)
 				storyProps = _storyProps
 				return nil
@@ -208,16 +212,16 @@ describe("extraProps", function()
 
 		-- These are props that Storyteller specifically manages and cannot be
 		-- overridden by the consumer
-		local extraProps = {
+		local extraProps: types.ExtraStoryProps = {
 			container = { foo = true },
 			story = false,
 		}
 
 		act(function()
-			root:render(React.createElement(StoryContainer, {
+			root:render(asNode(React.createElement(StoryContainer, {
 				story = story,
 				extraProps = extraProps,
-			}))
+			})))
 		end)
 
 		expect(storyProps).toBeDefined()
@@ -230,7 +234,7 @@ describe("extraProps", function()
 	test("component updates when extraProps changes", function()
 		local storyProps: types.StoryProps
 
-		local story = createStory({
+		local story = createStory<<unknown>>({
 			story = function(_storyProps)
 				storyProps = _storyProps
 				return nil
@@ -239,21 +243,21 @@ describe("extraProps", function()
 
 		local setExtraProps: (extraProps: types.ExtraStoryProps) -> ()
 
-		local function Wrapper()
+		local function Wrapper(): React.ReactNode
 			local extraProps: types.ExtraStoryProps
 			extraProps, setExtraProps = React.useState({
 				theme = "Dark",
 				locale = "en-us",
 			})
 
-			return React.createElement(StoryContainer, {
+			return asNode(React.createElement(StoryContainer, {
 				story = story,
 				extraProps = extraProps,
-			})
+			}))
 		end
 
 		act(function()
-			root:render(React.createElement(Wrapper))
+			root:render(asNode(React.createElement(Wrapper)))
 		end)
 
 		local snapshot = storyProps
@@ -271,7 +275,7 @@ describe("extraProps", function()
 end)
 
 test("unmounts old story and mounts new story when story changes", function()
-	local story1 = createStory({
+	local story1 = createStory<<unknown>>({
 		story = function()
 			local frame = Instance.new("Frame")
 			frame.Name = "Story1Frame"
@@ -280,7 +284,7 @@ test("unmounts old story and mounts new story when story changes", function()
 		end,
 	})
 
-	local story2 = createStory({
+	local story2 = createStory<<unknown>>({
 		story = function()
 			local frame = Instance.new("Frame")
 			frame.Name = "Story2Frame"
@@ -291,17 +295,17 @@ test("unmounts old story and mounts new story when story changes", function()
 
 	local setStory: (story: typeof(story1)) -> ()
 
-	local function Wrapper()
+	local function Wrapper(): React.ReactNode
 		local story: typeof(story1)
 		story, setStory = React.useState(story1)
 
-		return React.createElement(StoryContainer, {
+		return asNode(React.createElement(StoryContainer, {
 			story = story,
-		})
+		}))
 	end
 
 	act(function()
-		root:render(React.createElement(Wrapper))
+		root:render(asNode(React.createElement(Wrapper)))
 	end)
 
 	expect(container:FindFirstChild("Story1Frame", true)).toBeDefined()
@@ -318,7 +322,7 @@ describe("story props", function()
 	test("props defined on the story get joined with StoryProps", function()
 		local storyProps: types.StoryProps
 
-		local story = createStory({
+		local story = createStory<<unknown>>({
 			props = {
 				foo = true,
 			},
@@ -328,16 +332,16 @@ describe("story props", function()
 			end,
 		})
 
-		local extraProps = {
+		local extraProps: types.ExtraStoryProps = {
 			theme = "Dark",
 			locale = "en-us",
 		}
 
 		act(function()
-			root:render(React.createElement(StoryContainer, {
+			root:render(asNode(React.createElement(StoryContainer, {
 				story = story,
 				extraProps = extraProps,
-			}))
+			})))
 		end)
 
 		expect(storyProps).toBeDefined()
@@ -353,7 +357,7 @@ describe("story props", function()
 	test("a story's props cannot override reserved props", function()
 		local storyProps: types.StoryProps
 
-		local story = createStory({
+		local story = createStory<<unknown>>({
 			props = {
 				story = { foo = true },
 				container = "This is supposed to be an Instance",
@@ -364,16 +368,16 @@ describe("story props", function()
 			end,
 		})
 
-		local extraProps = {
+		local extraProps: types.ExtraStoryProps = {
 			theme = "Dark",
 			locale = "en-us",
 		}
 
 		act(function()
-			root:render(React.createElement(StoryContainer, {
+			root:render(asNode(React.createElement(StoryContainer, {
 				story = story,
 				extraProps = extraProps,
-			}))
+			})))
 		end)
 
 		expect(storyProps).toBeDefined()
@@ -387,7 +391,7 @@ describe("story props", function()
 end)
 
 test("lifecycle cleanup is verified after unmount", function()
-	local story = createStory({
+	local story = createStory<<unknown>>({
 		story = function()
 			local frame = Instance.new("Frame")
 			frame.Name = "CleanupTestFrame"
@@ -397,9 +401,9 @@ test("lifecycle cleanup is verified after unmount", function()
 	})
 
 	act(function()
-		root:render(React.createElement(StoryContainer, {
+		root:render(asNode(React.createElement(StoryContainer, {
 			story = story,
-		}))
+		})))
 	end)
 
 	expect(container:FindFirstChild("CleanupTestFrame", true)).toBeDefined()
@@ -414,7 +418,7 @@ end)
 test("onError is called when a story experiences an error during mount", function()
 	local mockOnError = jest.fn()
 
-	local story = createStory({
+	local story = createStory<<unknown>>({
 		story = function()
 			error("Test error during update")
 			return nil
@@ -424,13 +428,13 @@ test("onError is called when a story experiences an error during mount", functio
 	expect(mockOnError).never.toHaveBeenCalled()
 
 	act(function()
-		root:render(React.createElement(StoryContainer, {
+		root:render(asNode(React.createElement(StoryContainer, {
 			story = story,
 			controls = {
 				foo = false,
 			} :: StoryControls,
 			onError = mockOnError,
-		}))
+		})))
 	end)
 
 	expect(mockOnError).toHaveBeenCalled()
@@ -438,7 +442,7 @@ end)
 
 describe("a story whose teardown throws", function()
 	local function createStoryWithFailingTeardown(frameName: string)
-		return createStory({
+		return createStory<<unknown>>({
 			story = function(storyContainer: Instance, _props: types.StoryProps)
 				local frame = Instance.new("Frame")
 				frame.Name = frameName
@@ -454,7 +458,7 @@ describe("a story whose teardown throws", function()
 	test("mounts the next story without the error escaping", function()
 		local mockOnError = jest.fn()
 		local brokenStory = createStoryWithFailingTeardown("BrokenStoryFrame")
-		local nextStory = createStory({
+		local nextStory = createStory<<unknown>>({
 			story = function()
 				local frame = Instance.new("Frame")
 				frame.Name = "NextStoryFrame"
@@ -465,25 +469,25 @@ describe("a story whose teardown throws", function()
 
 		local setStory: (story: LoadedStory<unknown>) -> ()
 
-		local function Wrapper()
+		local function Wrapper(): React.ReactNode
 			local story: LoadedStory<unknown>
-			story, setStory = React.useState(brokenStory :: LoadedStory<unknown>)
+			story, setStory = React.useState(brokenStory)
 
-			return React.createElement(StoryContainer, {
+			return asNode(React.createElement(StoryContainer, {
 				story = story,
 				onError = mockOnError,
-			})
+			}))
 		end
 
 		act(function()
-			root:render(React.createElement(Wrapper))
+			root:render(asNode(React.createElement(Wrapper)))
 		end)
 
 		expect(container:FindFirstChild("BrokenStoryFrame", true)).toBeDefined()
 
 		expect(function()
 			act(function()
-				setStory(nextStory :: LoadedStory<unknown>)
+				setStory(nextStory)
 			end)
 		end).never.toThrow()
 
@@ -496,9 +500,9 @@ describe("a story whose teardown throws", function()
 		local story = createStoryWithFailingTeardown("BrokenStoryFrame")
 
 		act(function()
-			root:render(React.createElement(StoryContainer, {
+			root:render(asNode(React.createElement(StoryContainer, {
 				story = story,
-			}))
+			})))
 		end)
 
 		expect(container:FindFirstChild("BrokenStoryFrame", true)).toBeDefined()

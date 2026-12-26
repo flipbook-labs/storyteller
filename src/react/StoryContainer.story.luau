@@ -1,10 +1,11 @@
 local React = require("@pkg/React")
 
+local ControlTypes = require("@root/controls/ControlTypes")
 local createStory = require("@root/test-utils/createStory")
 
 local StoryContainer = require("./StoryContainer")
 
-local story = createStory({
+local story = createStory<<unknown>>({
 	controls = {
 		text = "Hello, World!",
 	},
@@ -25,7 +26,7 @@ return {
 	controls = {
 		text = "Hello, World!",
 	},
-	story = function(props)
+	story = function(props: { controls: ControlTypes.StoryControls? })
 		return React.createElement(StoryContainer, {
 			story = story,
 			controls = props.controls,

@@ -1,7 +1,9 @@
 local Sift = require("@pkg/Sift")
 
+local ControlTypes = require("@root/controls/ControlTypes")
 local types = require("@root/types")
 
+type InputStoryControlValue = ControlTypes.InputStoryControlValue
 type LoadedStory<T> = types.LoadedStory<T>
 type StoryControls = types.StoryControls
 type StoryProps = types.StoryProps
@@ -19,7 +21,7 @@ type FusionScope = {
 	doCleanup: (self: FusionScope) -> (),
 }
 
-type Packages = {
+export type Packages = {
 	Fusion: {
 		scoped: ((self: unknown) -> FusionScope)?,
 		Value: (initialValue: unknown) -> FusionValue,
@@ -38,7 +40,10 @@ local function createFusionRenderer(packages: Packages): StoryRenderer<Instance>
 	local function transformProps(props: StoryProps)
 		local transformed = table.clone(props)
 
-		local scoped = rawget(Fusion, "scoped")
+		-- Fusion 0.2 attaches a strict `__index` metatable that throws on missing
+		-- keys, so probing for Fusion v3's `scoped` must bypass `__index`.
+		local scoped =
+			rawget((Fusion :: unknown) :: { [string]: unknown }, "scoped") :: ((self: unknown) -> FusionScope)?
 		if not scope and scoped then
 			-- Fusion V3
 			scope = scoped(Fusion)
@@ -46,15 +51,18 @@ local function createFusionRenderer(packages: Packages): StoryRenderer<Instance>
 
 		local prevControls: FusionValues? = if prevProps then prevProps.controls :: FusionValues? else nil
 
-		transformed.controls = Sift.Dictionary.map(props.controls :: StoryControls, function(arg, key)
-			local prevControl = if prevControls then prevControls[key] else nil
+		transformed.controls = Sift.Dictionary.map(
+			props.controls :: StoryControls,
+			function(arg: InputStoryControlValue, key: string): (FusionValue?, string?)
+				local prevControl = if prevControls then prevControls[key] else nil
 
-			if prevControl ~= nil then
-				return prevControl
-			else
-				return if scope then scope:Value(arg) else Fusion.Value(arg)
+				if prevControl ~= nil then
+					return prevControl, key
+				else
+					return if scope then scope:Value(arg) else Fusion.Value(arg), key
+				end
 			end
-		end)
+		)
 
 		return transformed
 	end
@@ -108,8 +116,6 @@ local function createFusionRenderer(packages: Packages): StoryRenderer<Instance>
 				end
 			end
 		end
-
-		return nil
 	end
 
 	return {
