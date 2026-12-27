@@ -7,6 +7,6 @@
   </defs>
   <path d="M16 14C12.5 14 11 16 11 19.5V26.5C11 29.5 9.2 31.3 7 32C9.2 32.7 11 34.5 11 37.5V44.5C11 48 12.5 50 16 50" stroke="url(#storyteller-dark)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
   <path d="M48 14C51.5 14 53 16 53 19.5V26.5C53 29.5 54.8 31.3 57 32C54.8 32.7 53 34.5 53 37.5V44.5C53 48 51.5 50 48 50" stroke="url(#storyteller-dark)" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/>
-  <path d="M32 22.5C28.8 20.3 24.4 19.5 19.5 20.2V42.5C24.4 41.8 28.8 42.6 32 44.8C35.2 42.6 39.6 41.8 44.5 42.5V20.2C39.6 19.5 35.2 20.3 32 22.5Z" stroke="url(#storyteller-dark)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="url(#storyteller-dark)" fill-opacity="0.14"/>
+  <path d="M32 22.5C28.8 20.3 24.4 19.5 19.5 20.2V42.5C24.4 41.8 28.8 42.6 32 44.8C35.2 42.6 39.6 41.8 44.5 42.5V20.2C39.6 19.5 35.2 20.3 32 22.5Z" stroke="url(#storyteller-dark)" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" fill="#2E1065"/>
   <path d="M32 22.5V44.8" stroke="url(#storyteller-dark)" stroke-width="3.2" stroke-linecap="round"/>
 </svg>
