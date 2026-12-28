@@ -1,6 +1,6 @@
 local Sift = require("@pkg/Sift")
 
-local isStoryModule = require("@root/isStoryModule")
+local isStoryModule = require("@root/validation/isStoryModule")
 local types = require("@root/types")
 
 local function isOrphanedStoryModule(instance: Instance, storybooks: { types.LoadedStorybook }): boolean

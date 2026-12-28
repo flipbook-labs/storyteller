@@ -83,8 +83,8 @@ return {
 	ControlType = require("@self/controls/enums/ControlType"),
 
 	-- Validation
-	isStorybookModule = require("@self/isStorybookModule"),
-	isStoryModule = require("@self/isStoryModule"),
+	isStorybookModule = require("@self/validation/isStorybookModule"),
+	isStoryModule = require("@self/validation/isStoryModule"),
 
 	-- Discovery
 	findStorybookModules = require("@self/findStorybookModules"),
