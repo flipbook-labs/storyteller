@@ -2,6 +2,18 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.21.0
+
+Features 1 · Changes 1
+
+### Features
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-light.png" alt="Loading" height="18" align="texttop" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.png" alt="Deprecated" height="18" align="texttop" /></picture> Export the `RequestPriority` enum from the root module and deprecate `StoryModuleRequestPriority`. ([#282](https://github.com/flipbook-labs/storyteller/pull/282))
+
+### Changes
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-light.png" alt="Discovery" height="18" align="texttop" /></picture> Keep `isStoryModule` and `isStorybookModule` supported instead of deprecating them for 2.0. ([#281](https://github.com/flipbook-labs/storyteller/pull/281))
+
 ## v1.20.0
 
 Features 2 · Changes 1 · Internal 2
