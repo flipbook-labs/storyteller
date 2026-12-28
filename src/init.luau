@@ -88,8 +88,8 @@ return {
 	RequestPriority = require("@self/stores/enums/RequestPriority"),
 
 	-- Validation
-	isStorybookModule = require("@self/isStorybookModule"),
-	isStoryModule = require("@self/isStoryModule"),
+	isStorybookModule = require("@self/validation/isStorybookModule"),
+	isStoryModule = require("@self/validation/isStoryModule"),
 
 	-- Discovery
 	findStorybookModules = require("@self/findStorybookModules"),
