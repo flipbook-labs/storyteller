@@ -54,7 +54,11 @@ export type UnavailableStoryModule = types.UnavailableStoryModule
 export type StoryRequest = types.StoryRequest
 export type StoryModuleRecord = types.StoryModuleRecord
 export type StoryModuleRecords = types.StoryModuleRecords
-export type StoryModuleRequestPriority = types.StoryModuleRequestPriority
+export type RequestPriority = types.RequestPriority
+--[[
+	@deprecated v1.21.0 -- Use `RequestPriority` instead.
+]]
+export type StoryModuleRequestPriority = types.RequestPriority
 
 export type BooleanControl = ControlTypes.BooleanControl
 export type CheckOptions<T = StoryControlValue> = ControlTypes.CheckOptions<T>
@@ -81,6 +85,7 @@ export type StringControl = ControlTypes.StringControl
 return {
 	-- Enums
 	ControlType = require("@self/controls/enums/ControlType"),
+	RequestPriority = require("@self/stores/enums/RequestPriority"),
 
 	-- Validation
 	isStorybookModule = require("@self/isStorybookModule"),

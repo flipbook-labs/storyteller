@@ -12,8 +12,8 @@ local Charm = require("@pkg/Charm")
 local ModuleLoader = require("@pkg/ModuleLoader")
 local Sift = require("@pkg/Sift")
 
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 local StoryModuleRecordStore = require("@root/stores/StoryModuleRecordStore")
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
 local debounce = require("@root/debounce")
 local excludeFromCharmFreeze = require("@root/stores/excludeFromCharmFreeze")
 local isOrphanedStoryModule = require("@root/isOrphanedStoryModule")
@@ -31,7 +31,7 @@ type StoryModuleRecord = StoryModuleRecordStore.StoryModuleRecord
 type StoryModuleRecords = StoryModuleRecordStore.StoryModuleRecords
 type StoryRequest = StoryModuleRecordStore.StoryRequest
 type CleanupFn = StoryModuleRecordStore.CleanupFn
-type StoryModuleRequestPriority = StoryModuleRequestPriority.StoryModuleRequestPriority
+type RequestPriority = RequestPriority.RequestPriority
 
 export type StorytellerStore = {
 	acquire: () -> CleanupFn,
@@ -51,7 +51,7 @@ export type StorytellerStore = {
 
 	getStoryModuleRecord: (request: StoryRequest) -> StoryModuleRecord?,
 	getStoryModuleRecords: () -> StoryModuleRecords,
-	requestStoryModule: (priority: StoryModuleRequestPriority, storyRequest: StoryRequest) -> CleanupFn,
+	requestStoryModule: (priority: RequestPriority, storyRequest: StoryRequest) -> CleanupFn,
 }
 
 local IS_SANDBOXED = ModuleLoader.isSandboxed()

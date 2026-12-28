@@ -2,7 +2,7 @@ local JestGlobals = require("@pkg/JestGlobals")
 local React = require("@pkg/React")
 local ReactRoblox = require("@pkg/ReactRoblox")
 
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 local StorytellerStore = require("@root/stores/StorytellerStore")
 local renderHook = require("@root/test-utils/renderHook")
 local types = require("@root/types")
@@ -90,7 +90,7 @@ test("unrelated record updates do not rerender a loaded story", function()
 	end)
 	local countAfterSelectedLoad = renderCount
 
-	local releaseUnrelated = StorytellerStore.get().requestStoryModule(StoryModuleRequestPriority.Background, {
+	local releaseUnrelated = StorytellerStore.get().requestStoryModule(RequestPriority.Background, {
 		storyModule = unrelatedModule,
 		storybook = storybook,
 	})
@@ -163,7 +163,7 @@ test("switching the storybook source reloads from the new source and releases th
 
 	-- Another consumer holds the first Storybook's entry, so the hook's cleanup
 	-- must release only its own hold.
-	local releaseOther = StorytellerStore.get().requestStoryModule(StoryModuleRequestPriority.Background, {
+	local releaseOther = StorytellerStore.get().requestStoryModule(RequestPriority.Background, {
 		storyModule = storyModule,
 		storybook = firstStorybook,
 	})
@@ -232,7 +232,7 @@ test("replacing the storybook object for the same source keeps another request's
 		storyRoots = {},
 	}
 
-	local releaseOther = StorytellerStore.get().requestStoryModule(StoryModuleRequestPriority.Background, {
+	local releaseOther = StorytellerStore.get().requestStoryModule(RequestPriority.Background, {
 		storyModule = storyModule,
 		storybook = storybook,
 	})

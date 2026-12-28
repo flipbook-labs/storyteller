@@ -157,6 +157,16 @@ test("exports generic list controls and authoring types that preserve options", 
 	expect((storyModule :: Storyteller.StoryGroup).stories).toEqual({ defaultStory, noCleanupStory })
 end)
 
+test("exports the RequestPriority enum and deprecated StoryModuleRequestPriority alias", function()
+	expect(Storyteller.RequestPriority.Background).toBe("Background")
+	expect(Storyteller.RequestPriority.Interactive).toBe("Interactive")
+	expect(table.isfrozen(Storyteller.RequestPriority)).toBe(true)
+
+	local priority: Storyteller.RequestPriority = Storyteller.RequestPriority.Interactive
+	local legacyPriority: Storyteller.StoryModuleRequestPriority = priority
+	expect(legacyPriority).toBe("Interactive")
+end)
+
 test("exports host discovery, loading, and mounting APIs", function()
 	local initialControls: Storyteller.StoryControls = {
 		label = "Initial",
