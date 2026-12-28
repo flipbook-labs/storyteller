@@ -1,21 +1,22 @@
-local isStoryModuleInternal = require("@root/validation/isStoryModule")
+local canAccess = require("@root/roblox-internal/canAccess")
+local constants = require("@root/constants")
 
 --[=[
 	Validates a given [Instance] is a Story.
 
 	No validation is performed on the internals of the module. Only name and class are checked.
 
-	See [Storyteller.loadStoryModule] for validation of the module source.
+	See [Storyteller.loadStories] for validation of the module source.
 
-	@deprecated v1.20.0 -- Use `findOrphanedStoryModules` or `findStoryModules` instead.
 	@tag Validation
 	@tag Story
 	@within Storyteller
 	@since 0.1.0
 ]=]
-@deprecated
 local function isStoryModule(instance: Instance): boolean
-	return isStoryModuleInternal(instance)
+	return canAccess(instance)
+		and instance:IsA("ModuleScript")
+		and instance.Name:match(constants.STORY_NAME_PATTERN) ~= nil
 end
 
 return isStoryModule
