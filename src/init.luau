@@ -81,6 +81,7 @@ export type StringControl = ControlTypes.StringControl
 return {
 	-- Enums
 	ControlType = require("@self/controls/enums/ControlType"),
+	StoryModuleRequestPriority = require("@self/stores/enums/StoryModuleRequestPriority"),
 
 	-- Validation
 	isStorybookModule = require("@self/isStorybookModule"),

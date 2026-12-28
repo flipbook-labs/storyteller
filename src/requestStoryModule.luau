@@ -23,7 +23,7 @@ type StoryRequest = types.StoryRequest
 	local request = {
 		storyModule = storyModule,
 		storybook = storybook,
-		priority = "Interactive",
+		priority = Storyteller.StoryModuleRequestPriority.Interactive,
 	}
 
 	local release = Storyteller.requestStoryModule(request)
