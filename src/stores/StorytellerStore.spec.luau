@@ -6,7 +6,7 @@ local logger = require("@root/logger")
 local new = require("@root/test-utils/new")
 local waitFor = require("@root/test-utils/waitFor")
 
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 local StorytellerStore = require("./StorytellerStore")
 local types = require("@root/types")
 
@@ -746,7 +746,7 @@ describe("requesting story modules", function()
 		store = StorytellerStore.new({ new("Folder") })
 		local request = createRequest("Delegated")
 
-		store.requestStoryModule(StoryModuleRequestPriority.Background, request)
+		store.requestStoryModule(RequestPriority.Background, request)
 
 		waitFor(function()
 			local record = store.getStoryModuleRecord(request)
@@ -759,7 +759,7 @@ describe("requesting story modules", function()
 		store = StorytellerStore.new({ new("Folder") })
 		local request = createRequest("Ephemeral")
 
-		store.requestStoryModule(StoryModuleRequestPriority.Background, request)
+		store.requestStoryModule(RequestPriority.Background, request)
 
 		waitFor(function()
 			expect(store.getStoryModuleRecord(request)).toBeDefined()
