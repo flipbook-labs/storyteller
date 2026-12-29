@@ -2,18 +2,6 @@ import { readFileSync, existsSync } from "node:fs";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
 
-const CATEGORY_ORDER = [
-  "Validation",
-  "Discovery",
-  "Discovery state",
-  "Story module records",
-  "Module loading",
-  "Rendering",
-  "React",
-  "Controls",
-  "Enums",
-];
-
 function slugify(value) {
   return value
     .toLowerCase()
@@ -32,9 +20,10 @@ function getApiSidebarItems() {
       categories.add(exp.category || "Other");
     }
 
+    const order = Array.isArray(api.categoryOrder) ? api.categoryOrder : [];
     const ordered = [...categories].sort((a, b) => {
-      const idxA = CATEGORY_ORDER.indexOf(a);
-      const idxB = CATEGORY_ORDER.indexOf(b);
+      const idxA = order.indexOf(a);
+      const idxB = order.indexOf(b);
       if (idxA !== -1 && idxB !== -1) return idxA - idxB;
       if (idxA !== -1) return -1;
       if (idxB !== -1) return 1;
@@ -99,6 +88,7 @@ export default defineConfig({
           label: "Contributing",
           items: [
             { label: "Getting Started", slug: "contributing" },
+            { label: "API Direction and Deprecations", slug: "contributing/deprecations" },
             { label: "Story Renderers", slug: "contributing/story-renderers" },
             { label: "Creating Releases", slug: "contributing/creating-releases" },
           ],

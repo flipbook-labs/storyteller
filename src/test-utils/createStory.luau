@@ -7,7 +7,7 @@ local function createStory<T>(partial: {
 	story: T,
 	[string]: unknown,
 }): types.LoadedStory<T>
-	local story: types.LoadedStory<T> = Sift.Dictionary.join({
+	local story = Sift.Dictionary.join({
 		id = "sample",
 		name = "Sample",
 		source = Instance.new("ModuleScript"),
@@ -16,7 +16,7 @@ local function createStory<T>(partial: {
 			source = Instance.new("ModuleScript"),
 			storyRoots = {},
 		},
-	}, partial)
+	}, partial) :: types.LoadedStory<T>
 
 	if story.controls then
 		story.controls = migrateControlsSchema(story.controls)

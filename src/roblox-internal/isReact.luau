@@ -8,16 +8,10 @@ local function isReact(maybeModule: unknown): boolean
 	end
 
 	local maybeReact = maybeModule :: { [string]: unknown }
-	if maybeReact.Ref == "ref" and maybeReact.Children == "children" then
-		return true
 	-- Legacy Roact is a strict table, and indexing it directly throws an error
-	-- if a member doesn't exist. To get around this we use rawget to check if
-	-- it's React
-	elseif rawget(maybeReact, "useState") ~= nil then
-		return true
-	else
-		return false
-	end
+	-- if a member doesn't exist. Check `useState` with rawget so legacy Roact
+	-- returns false instead of throwing.
+	return (maybeReact.Ref == "ref" and maybeReact.Children == "children") or rawget(maybeReact, "useState") ~= nil
 end
 
 return isReact

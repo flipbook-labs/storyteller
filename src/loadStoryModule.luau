@@ -14,7 +14,7 @@ type ModuleLoader = ModuleLoader.ModuleLoader
 	used under the hood for handling the requiring of the Story module.
 
 	This function will throw if the return value of `storyModule` does not
-	conform to the [Story format](/docs/story-format#story), or if the source
+	conform to the [Story format](/storyteller/reference/story-format/#story), or if the source
 	has a syntax error that `require` would normally fail for.
 
 	For legacy compatibility this function also loads [Hoarcekat](https://github.com/Kampfkarren/hoarcekat)
@@ -22,10 +22,12 @@ type ModuleLoader = ModuleLoader.ModuleLoader
 	returned function and  wraps it in a Story, making the `story` field the
 	function body.
 
+	@deprecated v1.20.0 -- Use `loadStories(...)[1]` instead.
 	@tag Story
 	@tag Module Loading
 	@within Storyteller
 ]=]
+@deprecated
 local function loadStoryModule<T>(
 	storyModule: ModuleScript,
 	storybook: LoadedStorybook,

@@ -1,9 +1,9 @@
 local JestGlobals = require("@pkg/JestGlobals")
 
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 local StoryModuleRecordStore = require("@root/stores/StoryModuleRecordStore")
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
 local StorytellerStore = require("./StorytellerStore")
-local isStoryModule = require("@root/isStoryModule")
+local isStoryModule = require("@root/validation/isStoryModule")
 local types = require("@root/types")
 
 local describe = JestGlobals.describe
@@ -18,7 +18,7 @@ local describeEach = (describe.each :: unknown) :: DescribeEach
 
 type LoadedStorybook = types.LoadedStorybook
 type StoryRequest = StoryModuleRecordStore.StoryRequest
-type StoryModuleRequestPriority = StoryModuleRequestPriority.StoryModuleRequestPriority
+type RequestPriority = RequestPriority.RequestPriority
 type StorytellerStore = StorytellerStore.StorytellerStore
 
 local TIMEOUT_MS = 2 * 60 * 1000
@@ -166,11 +166,7 @@ local function countRecords(currentStore: StorytellerStore, storyModules: { Modu
 	return count
 end
 
-local function requestStories(
-	currentStore: StorytellerStore,
-	priority: StoryModuleRequestPriority,
-	requests: { StoryRequest }
-)
+local function requestStories(currentStore: StorytellerStore, priority: RequestPriority, requests: { StoryRequest })
 	for _, request in requests do
 		currentStore.requestStoryModule(priority, request)
 	end
@@ -184,7 +180,7 @@ describeEach({
 	test("discovers every story module without evaluating any", function()
 		local root, storyModules = buildSimulatedDataModel(scale.instances, scale.stories)
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 
 		local startTime = os.clock()
 		store.start()
@@ -215,7 +211,7 @@ describeEach({
 			storyRoots = {},
 		}
 
-		store = StorytellerStore.new(root)
+		store = StorytellerStore.new({ root })
 		store.start()
 		settle(60, function()
 			return #store.getStoryModules() >= #storyModules
@@ -230,7 +226,7 @@ describeEach({
 		end
 
 		local startTime = os.clock()
-		requestStories(store, StoryModuleRequestPriority.Background, requests)
+		requestStories(store, RequestPriority.Background, requests)
 
 		local firstElapsed, firstFrames = settle(60, function()
 			return countRecords(store, storyModules) >= 1
@@ -273,7 +269,7 @@ test("loads every Story from multi-Story modules", function()
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= #storyModules
@@ -288,7 +284,7 @@ test("loads every Story from multi-Story modules", function()
 	end
 
 	local startTime = os.clock()
-	requestStories(store, StoryModuleRequestPriority.Background, requests)
+	requestStories(store, RequestPriority.Background, requests)
 	local _, frames = settle(120, function()
 		return countRecords(store, storyModules) >= #requests
 	end)
@@ -314,7 +310,7 @@ test("interactive requests are serviced ahead of background backlog", function()
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= #storyModules
@@ -332,8 +328,8 @@ test("interactive requests are serviced ahead of background backlog", function()
 		storybook = storybook,
 	}
 
-	requestStories(store, StoryModuleRequestPriority.Background, backgroundRequests)
-	store.requestStoryModule(StoryModuleRequestPriority.Interactive, interactiveRequest)
+	requestStories(store, RequestPriority.Background, backgroundRequests)
+	store.requestStoryModule(RequestPriority.Interactive, interactiveRequest)
 
 	local startTime = os.clock()
 	local interactiveElapsed = settle(60, function()
@@ -385,7 +381,7 @@ test("discovers a service-shaped DataModel with place noise", function()
 		end
 	end
 
-	store = StorytellerStore.new(game)
+	store = StorytellerStore.new({ game })
 
 	local startTime = os.clock()
 	store.start()
@@ -415,7 +411,7 @@ test("republishes a single edited story at scale without reloading siblings", fu
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= #storyModules
@@ -429,7 +425,7 @@ test("republishes a single edited story at scale without reloading siblings", fu
 		})
 	end
 
-	requestStories(store, StoryModuleRequestPriority.Background, requests)
+	requestStories(store, RequestPriority.Background, requests)
 	settle(120, function()
 		return countRecords(store, storyModules) >= #requests
 	end)
@@ -506,7 +502,7 @@ test("invalidates every dependent story when a shared dependency changes", funct
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= DEPENDENT_COUNT
@@ -528,7 +524,7 @@ test("invalidates every dependent story when a shared dependency changes", funct
 		return total
 	end
 
-	requestStories(store, StoryModuleRequestPriority.Background, requests)
+	requestStories(store, RequestPriority.Background, requests)
 	settle(120, function()
 		return countLoads() >= DEPENDENT_COUNT
 	end)
@@ -637,7 +633,7 @@ test("loads a heavy dependency corpus lazily with fast selection", function()
 		storyRoots = {},
 	}
 
-	store = StorytellerStore.new(root)
+	store = StorytellerStore.new({ root })
 	store.start()
 	settle(60, function()
 		return #store.getStoryModules() >= #storyModules
@@ -659,8 +655,8 @@ test("loads a heavy dependency corpus lazily with fast selection", function()
 	-- and the user immediately clicks one story.
 	local selectedModule = storyModules[150]
 	local startTime = os.clock()
-	requestStories(store, StoryModuleRequestPriority.Background, requests)
-	store.requestStoryModule(StoryModuleRequestPriority.Interactive, {
+	requestStories(store, RequestPriority.Background, requests)
+	store.requestStoryModule(RequestPriority.Interactive, {
 		storyModule = selectedModule,
 		storybook = storybook,
 	})
@@ -677,7 +673,7 @@ test("loads a heavy dependency corpus lazily with fast selection", function()
 
 	-- Warm re-select: a second consumer requests an already-loaded story.
 	local warmStart = os.clock()
-	local releaseWarm = store.requestStoryModule(StoryModuleRequestPriority.Interactive, {
+	local releaseWarm = store.requestStoryModule(RequestPriority.Interactive, {
 		storyModule = selectedModule,
 		storybook = storybook,
 	})

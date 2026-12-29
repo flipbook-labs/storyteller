@@ -2,7 +2,6 @@
 import { Code } from "@astrojs/starlight/components";
 import DocProse from "./DocProse.astro";
 import {
-  formatValueDeclaration,
   getDisplayTags,
   getExportKind,
   getSourceUrl,
@@ -19,7 +18,7 @@ interface Props {
 const { exportItem } = Astro.props;
 const id = slugify(exportItem.name);
 const kind = getExportKind(exportItem);
-const declaration = formatValueDeclaration(exportItem);
+const declaration = exportItem.declaration ?? `${exportItem.name}: ${exportItem.signature}`;
 const sourceUrl = getSourceUrl(exportItem.location);
 const tags = getDisplayTags(exportItem.doc);
 const params = exportItem.type.tag === "Function" ? (exportItem.type.params ?? []) : [];

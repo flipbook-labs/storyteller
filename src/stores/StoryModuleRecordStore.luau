@@ -1,14 +1,14 @@
 local Charm = require("@pkg/Charm")
 local ModuleLoader = require("@pkg/ModuleLoader")
 
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 local describeLoadError = require("@root/describeLoadError")
 local excludeFromCharmFreeze = require("@root/stores/excludeFromCharmFreeze")
 local loadStoryModuleData = require("@root/loadStoryModuleData")
 local loadStorybookModule = require("@root/loadStorybookModule")
 local types = require("@root/types")
 
-type StoryModuleRequestPriority = StoryModuleRequestPriority.StoryModuleRequestPriority
+type RequestPriority = RequestPriority.RequestPriority
 
 export type StoryRequest = types.StoryRequest
 export type StoryModuleRecord = types.StoryModuleRecord
@@ -19,7 +19,7 @@ export type CleanupFn = () -> ()
 export type StoryModuleRecordStore = {
 	getRecord: (request: StoryRequest) -> StoryModuleRecord?,
 	getRecords: () -> StoryModuleRecords,
-	request: (priority: StoryModuleRequestPriority, storyRequest: StoryRequest) -> CleanupFn,
+	request: (priority: RequestPriority, storyRequest: StoryRequest) -> CleanupFn,
 	clear: () -> (),
 	destroy: () -> (),
 }
@@ -41,7 +41,7 @@ type RequestEntry = {
 	isLoading: boolean,
 	-- Which queue the entry currently sits in, if any. Dedupes queueing and
 	-- lets an Interactive request upgrade a queued Background entry.
-	queuedPriority: StoryModuleRequestPriority?,
+	queuedPriority: RequestPriority?,
 	-- Replaces the shared loader after this entry's module changes, so a
 	-- reload evaluates fresh without clearing sibling entries' caches.
 	reloadLoader: ModuleLoader.ModuleLoader?,
@@ -125,11 +125,12 @@ end)
 -- `FindScriptDocument`. Nobody types in the script editor during a playtest,
 -- so a failed call counts as not open.
 local function isOpenInScriptEditor(module: Instance): boolean
-	if not ScriptEditorService then
+	local service = ScriptEditorService
+	if not service then
 		return false
 	end
 	local ok, document = pcall(function()
-		return ScriptEditorService:FindScriptDocument(module :: LuaSourceContainer)
+		return service:FindScriptDocument(module :: LuaSourceContainer)
 	end)
 	return ok and typeof(document) == "Instance"
 end
@@ -164,10 +165,29 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 	local isProcessingRequests = false
 
 	local processPendingRequests: () -> ()
-	local queueRequest: (entry: RequestEntry, priority: StoryModuleRequestPriority, invalidate: boolean) -> ()
-	local invalidateRequest: (entry: RequestEntry, priority: StoryModuleRequestPriority) -> ()
-	local scheduleReload: (entry: RequestEntry, changedModule: Instance) -> ()
+	local queueRequest: (entry: RequestEntry, priority: RequestPriority, invalidate: boolean) -> ()
+	local invalidateRequest: (entry: RequestEntry, priority: RequestPriority) -> ()
 	local cleanupRequestEntry: (entry: RequestEntry) -> ()
+
+	local function reloadPriority(entry: RequestEntry): RequestPriority
+		return if entry.interactiveRefCount > 0 then RequestPriority.Interactive else RequestPriority.Background
+	end
+
+	local function scheduleReload(entry: RequestEntry, changedModule: Instance)
+		if not isOpen(changedModule) then
+			invalidateRequest(entry, reloadPriority(entry))
+			return
+		end
+
+		if entry.reloadTimer then
+			task.cancel(entry.reloadTimer)
+		end
+
+		entry.reloadTimer = task.delay(RELOAD_QUIET_PERIOD_SECONDS, function()
+			entry.reloadTimer = nil
+			invalidateRequest(entry, reloadPriority(entry))
+		end)
+	end
 
 	local function getRecord(request: StoryRequest): StoryModuleRecord?
 		local recordsForStorybook = getRecords()[request.storybook.source]
@@ -240,7 +260,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		requestQueue.items[requestQueue.tail] = entry
 	end
 
-	local function popQueue(requestQueue: RequestQueue, priority: StoryModuleRequestPriority): RequestEntry?
+	local function popQueue(requestQueue: RequestQueue, priority: RequestPriority): RequestEntry?
 		while requestQueue.head <= requestQueue.tail do
 			local index = requestQueue.head
 			local entry = requestQueue.items[index]
@@ -458,8 +478,8 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			local workStarted = os.clock()
 
 			while not isDestroyed do
-				local entry = popQueue(interactiveQueue, StoryModuleRequestPriority.Interactive)
-					or popQueue(backgroundQueue, StoryModuleRequestPriority.Background)
+				local entry = popQueue(interactiveQueue, RequestPriority.Interactive)
+					or popQueue(backgroundQueue, RequestPriority.Background)
 				if not entry then
 					break
 				end
@@ -493,7 +513,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		end)
 	end
 
-	queueRequest = function(entry: RequestEntry, priority: StoryModuleRequestPriority, invalidate: boolean)
+	queueRequest = function(entry: RequestEntry, priority: RequestPriority, invalidate: boolean)
 		if isDestroyed or entry.refCount == 0 then
 			return
 		end
@@ -502,12 +522,12 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			entry.generation += 1
 		end
 
-		if entry.queuedPriority == StoryModuleRequestPriority.Interactive or entry.queuedPriority == priority then
+		if entry.queuedPriority == RequestPriority.Interactive or entry.queuedPriority == priority then
 			return
 		end
 
 		entry.queuedPriority = priority
-		if priority == StoryModuleRequestPriority.Interactive then
+		if priority == RequestPriority.Interactive then
 			pushQueue(interactiveQueue, entry)
 		else
 			pushQueue(backgroundQueue, entry)
@@ -515,7 +535,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		processPendingRequests()
 	end
 
-	invalidateRequest = function(entry: RequestEntry, priority: StoryModuleRequestPriority)
+	invalidateRequest = function(entry: RequestEntry, priority: RequestPriority)
 		if isDestroyed or entry.refCount == 0 then
 			return
 		end
@@ -544,29 +564,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		queueRequest(entry, priority, true)
 	end
 
-	local function reloadPriority(entry: RequestEntry): StoryModuleRequestPriority
-		return if entry.interactiveRefCount > 0
-			then StoryModuleRequestPriority.Interactive
-			else StoryModuleRequestPriority.Background
-	end
-
-	scheduleReload = function(entry: RequestEntry, changedModule: Instance)
-		if not isOpen(changedModule) then
-			invalidateRequest(entry, reloadPriority(entry))
-			return
-		end
-
-		if entry.reloadTimer then
-			task.cancel(entry.reloadTimer)
-		end
-
-		entry.reloadTimer = task.delay(RELOAD_QUIET_PERIOD_SECONDS, function()
-			entry.reloadTimer = nil
-			invalidateRequest(entry, reloadPriority(entry))
-		end)
-	end
-
-	local function request(priority: StoryModuleRequestPriority, storyRequest: StoryRequest): CleanupFn
+	local function request(priority: RequestPriority, storyRequest: StoryRequest): CleanupFn
 		if isDestroyed then
 			return function() end
 		end
@@ -581,7 +579,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				hasStorybookChanged = true
 			end
 		else
-			entry = {
+			local newEntry: RequestEntry = {
 				request = storyRequest,
 				refCount = 0,
 				interactiveRefCount = 0,
@@ -596,6 +594,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				sourceConnection = nil,
 				destroyingConnection = nil,
 			}
+			entry = newEntry
 			local loaderEntry = ensureLoaderEntry(storyRequest.storybook.source)
 			loaderEntry.requests[storyRequest.storyModule] = entry
 			-- Source-specific signals require PluginOrOpenCloud in embedded clients.
@@ -610,7 +609,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		end
 
 		entry.refCount += 1
-		if priority == StoryModuleRequestPriority.Interactive then
+		if priority == RequestPriority.Interactive then
 			entry.interactiveRefCount += 1
 		end
 
@@ -619,11 +618,8 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			invalidateRequest(entry, priority)
 		elseif not record and not entry.isLoading then
 			queueRequest(entry, priority, false)
-		elseif
-			entry.queuedPriority == StoryModuleRequestPriority.Background
-			and priority == StoryModuleRequestPriority.Interactive
-		then
-			queueRequest(entry, StoryModuleRequestPriority.Interactive, false)
+		elseif entry.queuedPriority == RequestPriority.Background and priority == RequestPriority.Interactive then
+			queueRequest(entry, RequestPriority.Interactive, false)
 		end
 
 		local isReleased = false
@@ -637,7 +633,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				return
 			end
 
-			if priority == StoryModuleRequestPriority.Interactive then
+			if priority == RequestPriority.Interactive then
 				entry.interactiveRefCount = math.max(0, entry.interactiveRefCount - 1)
 			end
 			entry.refCount = math.max(0, entry.refCount - 1)

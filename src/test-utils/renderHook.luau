@@ -4,25 +4,39 @@ local ReactRoblox = require("@pkg/ReactRoblox")
 local act = ReactRoblox.act
 
 type Options = {
-	wrapper: React.ComponentType<{
+	wrapper: (props: {
 		children: React.ReactNode,
-	}>,
+	}, context: unknown) -> React.ReactNode,
+}
+
+type PackedValues = {
+	values: { unknown },
+	count: number,
 }
 
 local function renderHook<T...>(hook: () -> T..., options: Options?): () -> T...
 	local result = React.createRef()
 
-	local function TestComponent()
-		result.current = table.pack(hook())
+	local function storeValues<U...>(...: U...)
+		local packed: PackedValues = {
+			values = { ... },
+			count = select("#", ...),
+		}
+		result.current = packed
+	end
+
+	local function TestComponent(): React.ReactNode
+		storeValues(hook())
+		return nil
 	end
 
 	local container = Instance.new("Folder")
 	local root = ReactRoblox.createRoot(container)
 
-	local element = React.createElement(TestComponent)
+	local element: React.ReactNode = (React.createElement(TestComponent) :: unknown) :: React.ReactNode
 
 	if options and options.wrapper then
-		element = React.createElement(options.wrapper, nil, element)
+		element = (React.createElement(options.wrapper, nil, element) :: unknown) :: React.ReactNode
 	end
 
 	act(function()
@@ -30,7 +44,9 @@ local function renderHook<T...>(hook: () -> T..., options: Options?): () -> T...
 	end)
 
 	return function()
-		return table.unpack(result.current)
+		local packed = result.current :: PackedValues
+		local unpackValues = (table.unpack :: unknown) :: (values: { unknown }, first: number, last: number) -> T...
+		return unpackValues(packed.values, 1, packed.count)
 	end
 end
 

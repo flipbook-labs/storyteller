@@ -2,6 +2,107 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.21.0
+
+Features 1 · Changes 1
+
+### Features
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-light.png" alt="Loading" height="18" align="texttop" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.png" alt="Deprecated" height="18" align="texttop" /></picture> Export the `RequestPriority` enum from the root module and deprecate `StoryModuleRequestPriority`. ([#282](https://github.com/flipbook-labs/storyteller/pull/282))
+
+### Changes
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-light.png" alt="Discovery" height="18" align="texttop" /></picture> Keep `isStoryModule` and `isStorybookModule` supported instead of deprecating them for 2.0. ([#281](https://github.com/flipbook-labs/storyteller/pull/281))
+
+## v1.20.0
+
+Features 2 · Changes 1 · Internal 2
+
+### Features
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-renderers-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-renderers-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-renderers-light.png" alt="Renderers" height="18" align="texttop" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.png" alt="Deprecated" height="18" align="texttop" /></picture> Add `findStoryModules`, `loadStories`, and `mountStory` with initial options and safe teardown, deprecating their older names. ([#276](https://github.com/flipbook-labs/storyteller/pull/276))
+
+<details>
+<summary>Details</summary>
+
+`findStoryModules`, `loadStories`, and `mountStory` replace `findStoryModulesForStorybook`, `loadStoriesFromModule`, and `render`. `mountStory` returns a `MountedStory` handle and accepts an optional `MountStoryOptions` table with `controls` and `extraProps` for the initial mount. If a renderer's `unmount` throws, `mountStory` logs a warning and still clears the container.
+
+The older names and `RenderLifecycle` remain exported as deprecated aliases until 2.0.
+
+</details>
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-discovery-light.png" alt="Discovery" height="18" align="texttop" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.png" alt="Deprecated" height="18" align="texttop" /></picture> Add startDiscovery and setDiscoveryRoots for scoped multi-root discovery, and deprecate StorytellerProvider and default game scanning. ([#271](https://github.com/flipbook-labs/storyteller/pull/271))
+
+<details>
+<summary>Details</summary>
+
+Call `Storyteller.startDiscovery(roots)` with an array of `Instance`s to start scoped discovery, and `Storyteller.setDiscoveryRoots(roots)` to update active roots live. `StorytellerProvider` and omitting `roots` to scan `game` remain supported in 1.x and will be removed in Storyteller 2.0.
+
+</details>
+
+### Changes
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-react-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-react-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-react-light.png" alt="React" height="18" align="texttop" /></picture> <picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/flag-deprecated-light.png" alt="Deprecated" height="18" align="texttop" /></picture> Deprecate legacy React, validation, loading, and renderer APIs slated for removal in Storyteller 2.0. ([#275](https://github.com/flipbook-labs/storyteller/pull/275))
+
+<details>
+<summary>Details</summary>
+
+The following APIs remain available in 1.x and are scheduled for removal in Storyteller 2.0:
+
+- `isStoryModule`: use `findOrphanedStoryModules` or `findStoryModules` instead.
+- `isStorybookModule`: use `findStorybookModules` instead.
+- `loadStoryModule`: use `loadStories(...)[1]` instead.
+- `useStorybooks`: use `getLoadedStorybooks` and `getUnavailableStorybooks` with `ReactCharm.useSignalState` instead.
+- `useOrphanedStoryModules`: use `getOrphanedStoryModules` with `ReactCharm.useSignalState` instead.
+- `useStory`: use `requestStoryModule` and `getStoryModuleRecord` with `ReactCharm.useSignalState` instead.
+- `StoryContainer`: use `mountStory` instead.
+- `StoryRenderer`: internal type with no public consumer, marked deprecated in comments.
+- Default `theme = "Dark"` story prop in `mountStory`: use `colorMode` supplied as an extra prop instead.
+
+</details>
+
+### Internal
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.png" alt="Tooling" height="18" align="texttop" /></picture> Type check Storyteller with Luau's new type solver and verify the published build under the legacy solver. ([#265](https://github.com/flipbook-labs/storyteller/pull/265))
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-contributing-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-contributing-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-contributing-light.png" alt="Contributing" height="18" align="texttop" /></picture> Document Storyteller's deprecation policy and UI-framework-agnostic 2.0 API direction. ([#273](https://github.com/flipbook-labs/storyteller/pull/273))
+
+## v1.19.0
+
+Features 1 · Internal 1
+
+### Features
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-loading-light.png" alt="Loading" height="18" align="texttop" /></picture> Add an optional journeys dictionary field to Story, StoryGroup, and LoadedStory. ([#270](https://github.com/flipbook-labs/storyteller/pull/270))
+
+### Internal
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.png" alt="Tooling" height="18" align="texttop" /></picture> Upgrade Lute, StyLua, luau-lsp, Rojo, CodeQuality, AgentSkills, and CI workflow pins to current versions. ([#268](https://github.com/flipbook-labs/storyteller/pull/268))
+
+## v1.18.1
+
+Fixes 1
+
+### Fixes
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-packages-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-packages-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-packages-light.png" alt="Packages" height="18" align="texttop" /></picture> Export DefaultStoryControls and DefaultListControlItem so wally-package-types preserves generic defaults. ([#266](https://github.com/flipbook-labs/storyteller/pull/266))
+
+## v1.18.0
+
+Features 1 · Changes 1 · Internal 1
+
+### Features
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.png" alt="Controls" height="18" align="texttop" /></picture> Export generic list controls, typed StoryProps, StoryModule, and ExtraStoryProps for story authors. ([#263](https://github.com/flipbook-labs/storyteller/pull/263))
+
+### Changes
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-controls-light.png" alt="Controls" height="18" align="texttop" /></picture> Replace GreenTea and `t` with hand-written Luau types and validators that report concise, field-level errors. ([#259](https://github.com/flipbook-labs/storyteller/pull/259))
+
+### Internal
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.png" alt="Tooling" height="18" align="texttop" /></picture> Upgrade CodeQuality to v0.10.0 to run the comment length, constructor function, and Roblox engine API lint rules. ([#258](https://github.com/flipbook-labs/storyteller/pull/258))
+
 ## v1.17.0
 
 Features 1 · Fixes 2 · Internal 2

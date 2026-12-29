@@ -63,10 +63,13 @@ type UnavailableStorybook = types.UnavailableStorybook
 	paired with `useStory` you can get live updates to which Stories a Storybook
 	manages.
 
+	@deprecated v1.20.0 -- Use `getLoadedStorybooks` and
+	`getUnavailableStorybooks` with `ReactCharm.useSignalState` instead.
 	@tag React
 	@tag Storybook
 	@within Storyteller
 ]=]
+@deprecated
 local function useStorybooks(parent: Instance?): {
 	available: { LoadedStorybook },
 	unavailable: { UnavailableStorybook },

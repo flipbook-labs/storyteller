@@ -4,7 +4,7 @@ import DocProse from "../../components/DocProse.astro";
 import {
   api,
   BASE_PATH,
-  formatGenericsPlain,
+  formatGenericNames,
   formatSummaryHtml,
   getCategories,
   getExportKind,
@@ -107,7 +107,7 @@ const headings = [
                 <a href={`${BASE_PATH}/api/types/#${slugify(typeItem.name)}`}>
                   <code>
                     {typeItem.name}
-                    {formatGenericsPlain(typeItem.generics)}
+                    {formatGenericNames(typeItem.generics)}
                   </code>
                 </a>
               </td>

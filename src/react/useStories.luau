@@ -1,7 +1,7 @@
 local React = require("@pkg/React")
 local ReactCharm = require("@pkg/ReactCharm")
 
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 local types = require("@root/types")
 local useStorytellerStore = require("@root/react/useStorytellerStore")
 
@@ -21,19 +21,19 @@ local function useStories(
 	end, { storytellerStore, module, storybook.source } :: { unknown })
 
 	useEffect(function()
-		return storytellerStore.requestStoryModule(StoryModuleRequestPriority.Interactive, {
+		return storytellerStore.requestStoryModule(RequestPriority.Interactive, {
 			storyModule = module,
 			storybook = storybook,
 		})
 	end, { module, storytellerStore, storybook } :: { unknown })
 
 	if not record then
-		return nil
+		return nil, nil
 	end
 	if record.status == "Unavailable" then
 		return nil, record.problem
 	end
-	return record.stories
+	return record.stories, nil
 end
 
 return useStories

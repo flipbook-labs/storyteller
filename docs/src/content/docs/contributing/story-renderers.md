@@ -29,7 +29,7 @@ Future:
 
 All renderers live in [`src/renderers`](https://github.com/flipbook-labs/storyteller/tree/main/src/renderers).
 
-When writing tests for a renderer, the `render` function must be used to ensure each renderer behaves properly with lifecycles.
+When writing tests for a renderer, `mountStory` must be used to ensure each renderer behaves properly with lifecycles.
 
 When adding a new renderer, use the existing ones as reference and use the below API docs to hook up all necessary behavior for your UI library.
 

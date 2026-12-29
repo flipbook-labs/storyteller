@@ -1,43 +1,55 @@
-local cli = require("@lpm/batteries@v1.0.1-nightly.20261115/cli")
-local fs = require("@std/fs")
+local FlipbookBatteries = require("@lpm/flipbook-batteries@v0.14.0")
+local cli = require("@lpm/batteries@v1.0.1-nightly.20261219/cli")
 local path = require("@std/path")
-local process = require("@std/process")
+local system = require("@std/system")
 
-local extractApiSurface = require("@repo/.lute/lib/api-diff/extractApiSurface")
 local logger = require("@repo/.lute/lib/logger")
-local serializeJson = require("@repo/.lute/lib/api-diff/serializeJson")
+local project = require("@repo/project")
+
+local run = FlipbookBatteries.run
 
 local args = cli.parser()
-
 args:add("entry", "option", {
-	help = "Entry module path relative to the repo root",
+	help = "Entry module path relative to the repository root",
 	default = "src/init.luau",
 })
 args:add("out", "option", {
 	help = "Output JSON file path",
-	default = "docs/src/data/api.json",
+	default = "api.json",
 })
 args:add("ref", "option", {
 	help = "Ref label stored in the extracted API JSON",
-	default = "main",
+	default = "working tree",
 })
-
 args:parse({ ... })
 
-local repoRoot = path.format(process.cwd())
 local entryPath = args:get("entry") or "src/init.luau"
-local outputPath = args:get("out") or "docs/src/data/api.json"
-local refLabel = args:get("ref") or "main"
+local outputPath = args:get("out") or "api.json"
+local refLabel = args:get("ref") or "working tree"
 
-logger.info(`extracting public API from {entryPath}`)
-local surface = extractApiSurface(repoRoot, entryPath, refLabel)
+local globalDefsPath = path.format(path.join(system.tmpdir(), "globalTypes.d.luau"))
+logger.debug("fetching Luau global type definitions")
+run("curl", {
+	"-fsSL",
+	"-o",
+	globalDefsPath,
+	"https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.lua",
+})
 
-local outputDir = path.dirname(outputPath)
-if outputDir then
-	fs.createDirectory(outputDir, {
-		makeParents = true,
-	})
-end
-
-fs.writeStringToFile(outputPath, `{serializeJson(surface, true)}\n`)
-logger.info(`wrote API JSON to {outputPath}`)
+run("luau-api", {
+	"extract",
+	"--entry",
+	entryPath,
+	"--ref",
+	refLabel,
+	"--sourcemap",
+	project.SOURCEMAP_PATH,
+	"--defs",
+	globalDefsPath,
+	"--settings",
+	"./.vscode/settings.json",
+	"--platform",
+	"roblox",
+	"--out",
+	outputPath,
+})

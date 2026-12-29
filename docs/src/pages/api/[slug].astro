@@ -3,7 +3,7 @@ import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
 import TypeEntry from "../../components/TypeEntry.astro";
 import ValueEntry from "../../components/ValueEntry.astro";
 import {
-  formatGenericsPlain,
+  formatGenericNames,
   getCategories,
   getSortedTypes,
   slugify,
@@ -58,7 +58,7 @@ const headings =
     ? props.types.map((typeItem) => ({
         depth: 2,
         slug: slugify(typeItem.name),
-        text: `${typeItem.name}${formatGenericsPlain(typeItem.generics)}`,
+        text: `${typeItem.name}${formatGenericNames(typeItem.generics)}`,
       }))
     : props.group.exports.map((exp) => ({
         depth: 2,

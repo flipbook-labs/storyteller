@@ -1,8 +1,8 @@
 local Charm = require("@pkg/Charm")
 local JestGlobals = require("@pkg/JestGlobals")
 
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 local StoryModuleRecordStore = require("./StoryModuleRecordStore")
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
 local createPlaytestModuleScript = require("@root/test-utils/createPlaytestModuleScript")
 local types = require("@root/types")
 local waitFor = require("@root/test-utils/waitFor")
@@ -92,7 +92,7 @@ test("loads a requested story module", function()
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("Button")
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -116,11 +116,11 @@ test("processes requests made while publishing records", function()
 	local dispose = Charm.listen(recordStore.getRecords, function()
 		if not requestedSecond and getRecord(first) then
 			requestedSecond = true
-			recordStore.request(StoryModuleRequestPriority.Background, second)
+			recordStore.request(RequestPriority.Background, second)
 		end
 	end)
 
-	recordStore.request(StoryModuleRequestPriority.Background, first)
+	recordStore.request(RequestPriority.Background, first)
 
 	waitFor(function()
 		local record = getRecord(second)
@@ -143,7 +143,7 @@ test("loads every story from a requested module", function()
 		}
 	]]
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -168,7 +168,7 @@ test("publishes the module's group name", function()
 		}
 	]]
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -183,7 +183,7 @@ test("accepts a request in a playtest, where a story module's Source is off limi
 	request.storyModule = createPlaytestModuleScript(request.storyModule)
 
 	expect(function()
-		recordStore.request(StoryModuleRequestPriority.Interactive, request)
+		recordStore.request(RequestPriority.Interactive, request)
 	end).never.toThrow()
 end)
 
@@ -198,7 +198,7 @@ test("keeps loaded story packages mutable under Charm's Studio freeze", function
 		},
 	} :: types.StoryPackages
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -234,7 +234,7 @@ test("keeps a story's own packages and props mutable when a consumer stores it i
 		}
 	]]
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -306,7 +306,7 @@ test("evaluates the storybook and story through the same loader", function()
 		},
 	}
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -326,7 +326,7 @@ test("reports a story module load problem", function()
 	local request = createRequest("Broken")
 	request.storyModule.Source = "syntax error"
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -343,7 +343,7 @@ test("runs the Storybook module before the story module", function()
 	request.storybook.source.Source = '_G.storybookSetUp = "ready"\nreturn { storyRoots = {} }'
 	request.storyModule.Source = "return { name = tostring(_G.storybookSetUp), story = function() end }"
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -361,7 +361,7 @@ test("runs a Storybook module that throws only once per load", function()
 	storybookModule.Source =
 		'script:SetAttribute("runs", (script:GetAttribute("runs") or 0) + 1)\nerror("setup failed")'
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -374,7 +374,7 @@ test("reuses the cached record across overlapping requests", function()
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("Shared")
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	local cachedRecord: typeof(getRecord(request))
 	waitFor(function()
@@ -382,7 +382,7 @@ test("reuses the cached record across overlapping requests", function()
 		expect(cachedRecord).toBeDefined()
 	end)
 
-	recordStore.request(StoryModuleRequestPriority.Interactive, request)
+	recordStore.request(RequestPriority.Interactive, request)
 
 	-- Give a queued reload the chance to (incorrectly) publish before
 	-- asserting the record identity survived the overlapping request.
@@ -415,8 +415,8 @@ test("does not reload sibling stories when one story source changes", function()
 	second.storybook = first.storybook
 
 	recordStore = StoryModuleRecordStore.new()
-	recordStore.request(StoryModuleRequestPriority.Background, first)
-	recordStore.request(StoryModuleRequestPriority.Background, second)
+	recordStore.request(RequestPriority.Background, first)
+	recordStore.request(RequestPriority.Background, second)
 
 	waitFor(function()
 		expect(firstLoadCount.Value).toBe(1)
@@ -444,8 +444,8 @@ test("drops the record once every request is released", function()
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("Disposable")
 
-	local releaseFirst = recordStore.request(StoryModuleRequestPriority.Background, request)
-	local releaseSecond = recordStore.request(StoryModuleRequestPriority.Background, request)
+	local releaseFirst = recordStore.request(RequestPriority.Background, request)
+	local releaseSecond = recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		expect(getRecord(request)).toBeDefined()
@@ -462,8 +462,8 @@ test("releasing the same request twice does not steal another consumer's hold", 
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("HeldTwice")
 
-	local releaseFirst = recordStore.request(StoryModuleRequestPriority.Background, request)
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	local releaseFirst = recordStore.request(RequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		expect(getRecord(request)).toBeDefined()
@@ -487,8 +487,8 @@ test("groups records by Storybook when multiple Storybooks cover the same module
 		},
 	}
 
-	recordStore.request(StoryModuleRequestPriority.Background, first)
-	recordStore.request(StoryModuleRequestPriority.Background, second)
+	recordStore.request(RequestPriority.Background, first)
+	recordStore.request(RequestPriority.Background, second)
 
 	waitFor(function()
 		local records = recordStore.getRecords()
@@ -509,8 +509,8 @@ test("releasing one Storybook's request keeps the other Storybook's record", fun
 		},
 	}
 
-	local releaseFirst = recordStore.request(StoryModuleRequestPriority.Background, first)
-	local releaseSecond = recordStore.request(StoryModuleRequestPriority.Background, second)
+	local releaseFirst = recordStore.request(RequestPriority.Background, first)
+	local releaseSecond = recordStore.request(RequestPriority.Background, second)
 
 	waitFor(function()
 		expect(getRecord(first)).toBeDefined()
@@ -544,9 +544,9 @@ test("services an interactive request before queued background requests", functi
 	local selected = requests[5]
 
 	for _, request in requests do
-		recordStore.request(StoryModuleRequestPriority.Background, request)
+		recordStore.request(RequestPriority.Background, request)
 	end
-	recordStore.request(StoryModuleRequestPriority.Interactive, selected)
+	recordStore.request(RequestPriority.Interactive, selected)
 
 	waitFor(function()
 		for _, request in requests do
@@ -569,9 +569,9 @@ test("upgrades a queued background request when re-requested interactively", fun
 	local upgraded = requests[4]
 
 	for _, request in requests do
-		recordStore.request(StoryModuleRequestPriority.Background, request)
+		recordStore.request(RequestPriority.Background, request)
 	end
-	recordStore.request(StoryModuleRequestPriority.Interactive, upgraded)
+	recordStore.request(RequestPriority.Interactive, upgraded)
 
 	waitFor(function()
 		for _, request in requests do
@@ -588,7 +588,7 @@ test("reloads with the replacement storybook when the request's storybook change
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("Refreshed")
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		expect(getRecord(request)).toBeDefined()
@@ -600,7 +600,7 @@ test("reloads with the replacement storybook when the request's storybook change
 		storyRoots = {},
 	}
 
-	recordStore.request(StoryModuleRequestPriority.Background, {
+	recordStore.request(RequestPriority.Background, {
 		storyModule = request.storyModule,
 		storybook = replacementStorybook,
 	})
@@ -616,7 +616,7 @@ test("removes the record when the story module is destroyed", function()
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("Doomed")
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		expect(getRecord(request)).toBeDefined()
@@ -635,8 +635,8 @@ test("removes records when the storybook module is destroyed", function()
 	local second = createRequest("Second")
 	second.storybook = first.storybook
 
-	recordStore.request(StoryModuleRequestPriority.Background, first)
-	recordStore.request(StoryModuleRequestPriority.Background, second)
+	recordStore.request(RequestPriority.Background, first)
+	recordStore.request(RequestPriority.Background, second)
 
 	waitFor(function()
 		expect(getRecord(first)).toBeDefined()
@@ -655,7 +655,7 @@ test("clear drops every record and outstanding request", function()
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("Cleared")
 
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		expect(getRecord(request)).toBeDefined()
@@ -667,7 +667,7 @@ test("clear drops every record and outstanding request", function()
 	expect(recordKey).toBeUndefined()
 
 	-- The store must accept fresh requests after a clear.
-	recordStore.request(StoryModuleRequestPriority.Background, request)
+	recordStore.request(RequestPriority.Background, request)
 	waitFor(function()
 		expect(getRecord(request)).toBeDefined()
 	end)
@@ -676,14 +676,14 @@ end)
 test("releasing a request from before clear preserves its replacement record", function()
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("Replaced")
-	local releaseOld = recordStore.request(StoryModuleRequestPriority.Background, request)
+	local releaseOld = recordStore.request(RequestPriority.Background, request)
 
 	waitFor(function()
 		expect(getRecord(request)).toBeDefined()
 	end)
 
 	recordStore.clear()
-	local releaseNew = recordStore.request(StoryModuleRequestPriority.Background, request)
+	local releaseNew = recordStore.request(RequestPriority.Background, request)
 	local replacementRecord: StoryModuleRecordStore.StoryModuleRecord?
 	waitFor(function()
 		replacementRecord = getRecord(request)
@@ -703,7 +703,7 @@ test("requests after destroy are no-ops", function()
 	recordStore.destroy()
 
 	local request = createRequest("TooLate")
-	local release = recordStore.request(StoryModuleRequestPriority.Background, request)
+	local release = recordStore.request(RequestPriority.Background, request)
 	release()
 
 	task.wait()
@@ -746,7 +746,7 @@ test("reloads once when a replacement storybook arrives during the quiet period"
 	setVersion(0)
 
 	recordStore = createTypingRecordStore()
-	recordStore.request(StoryModuleRequestPriority.Interactive, request)
+	recordStore.request(RequestPriority.Interactive, request)
 
 	waitFor(function()
 		expect(loadCount.Value).toBe(1)
@@ -762,7 +762,7 @@ test("reloads once when a replacement storybook arrives during the quiet period"
 	-- replacement arrives.
 	setVersion(1)
 	task.wait(0.05)
-	recordStore.request(StoryModuleRequestPriority.Interactive, {
+	recordStore.request(RequestPriority.Interactive, {
 		storyModule = request.storyModule,
 		storybook = replacementStorybook,
 	})
@@ -795,7 +795,7 @@ test("reloads a story once after a burst of edits to its source", function()
 	setVersion(0)
 
 	recordStore = createTypingRecordStore()
-	recordStore.request(StoryModuleRequestPriority.Interactive, request)
+	recordStore.request(RequestPriority.Interactive, request)
 
 	waitFor(function()
 		expect(loadCount.Value).toBe(1)
@@ -842,7 +842,7 @@ test("reloads a story once after a burst of edits to a module it requires", func
 	]]
 
 	recordStore = createTypingRecordStore()
-	recordStore.request(StoryModuleRequestPriority.Interactive, request)
+	recordStore.request(RequestPriority.Interactive, request)
 
 	waitFor(function()
 		expect(loadCount.Value).toBe(1)
@@ -871,7 +871,7 @@ describe("a module that stops loading after it loaded once", function()
 		request.storyModule.Source = `return \{ name = "Working", story = function() end \}`
 
 		recordStore = StoryModuleRecordStore.new()
-		recordStore.request(StoryModuleRequestPriority.Interactive, request)
+		recordStore.request(RequestPriority.Interactive, request)
 
 		local workingRecord: types.LoadedStoryModule
 		waitFor(function()
@@ -951,7 +951,7 @@ describe("a module that stops loading after it loaded once", function()
 		]]
 
 		recordStore = StoryModuleRecordStore.new()
-		recordStore.request(StoryModuleRequestPriority.Interactive, request)
+		recordStore.request(RequestPriority.Interactive, request)
 
 		waitFor(function()
 			local record = getRecord(request)
@@ -993,7 +993,7 @@ describe("a module that stops loading after it loaded once", function()
 		]]
 
 		recordStore = StoryModuleRecordStore.new()
-		recordStore.request(StoryModuleRequestPriority.Interactive, request)
+		recordStore.request(RequestPriority.Interactive, request)
 
 		waitFor(function()
 			local record = getRecord(request)
@@ -1047,7 +1047,7 @@ test("reloads right away when a story module that isn't open in the script edito
 			return false
 		end,
 	})
-	recordStore.request(StoryModuleRequestPriority.Interactive, request)
+	recordStore.request(RequestPriority.Interactive, request)
 
 	waitFor(function()
 		local record = getRecord(request)
@@ -1082,7 +1082,7 @@ test("reloads right away when a dependency that isn't open changes, even while t
 			return module == request.storyModule
 		end,
 	})
-	recordStore.request(StoryModuleRequestPriority.Interactive, request)
+	recordStore.request(RequestPriority.Interactive, request)
 
 	waitFor(function()
 		local record = getRecord(request)

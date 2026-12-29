@@ -2,8 +2,7 @@
 import { Code } from "@astrojs/starlight/components";
 import DocProse from "./DocProse.astro";
 import {
-  formatGenericsPlain,
-  formatTypeDeclaration,
+  formatGenericNames,
   getSourceUrl,
   renderTypeHtml,
   slugify,
@@ -16,8 +15,9 @@ interface Props {
 
 const { typeItem } = Astro.props;
 const id = slugify(typeItem.name);
-const generics = formatGenericsPlain(typeItem.generics);
-const declaration = formatTypeDeclaration(typeItem);
+const generics = formatGenericNames(typeItem.generics);
+const declaration =
+  typeItem.declaration ?? `export type ${typeItem.name}${generics} = ${typeItem.signature}`;
 const sourceUrl = getSourceUrl(typeItem.location);
 const tableProps =
   typeItem.type.tag === "Table" && typeItem.type.properties

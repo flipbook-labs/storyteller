@@ -1,4 +1,4 @@
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 local StorytellerStore = require("@root/stores/StorytellerStore")
 local types = require("@root/types")
 
@@ -23,7 +23,7 @@ type StoryRequest = types.StoryRequest
 	local request = {
 		storyModule = storyModule,
 		storybook = storybook,
-		priority = "Interactive",
+		priority = Storyteller.RequestPriority.Interactive,
 	}
 
 	local release = Storyteller.requestStoryModule(request)
@@ -50,7 +50,7 @@ local function requestStoryModule(request: StoryRequest): () -> ()
 	-- The store stops and clears every record once nothing holds it. Holding it
 	-- here keeps this request's record when a StorytellerProvider unmounts.
 	local releaseStore = store.acquire()
-	local releaseRequest = store.requestStoryModule(request.priority or StoryModuleRequestPriority.Background, request)
+	local releaseRequest = store.requestStoryModule(request.priority or RequestPriority.Background, request)
 
 	return function()
 		releaseRequest()

@@ -28,15 +28,15 @@ local function createRendererForStory<T>(story: LoadedStory<T>): StoryRenderer<T
 
 	if packages then
 		if packages.Roact then
-			renderer = createRoactRenderer(packages)
+			renderer = createRoactRenderer(packages :: createRoactRenderer.Packages)
 		elseif packages.React and packages.ReactRoblox then
-			renderer = createReactRenderer(packages)
+			renderer = createReactRenderer(packages :: createReactRenderer.Packages)
 		elseif packages.Fusion then
-			renderer = createFusionRenderer(packages)
+			renderer = createFusionRenderer(packages :: createFusionRenderer.Packages)
 		elseif packages.Vide then
-			renderer = createVideRenderer(packages)
+			renderer = createVideRenderer(packages :: createVideRenderer.Packages)
 		elseif packages.Iris then
-			renderer = createIrisRenderer(packages)
+			renderer = createIrisRenderer(packages :: createIrisRenderer.Packages)
 		end
 	end
 
