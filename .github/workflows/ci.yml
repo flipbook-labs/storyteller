@@ -104,23 +104,6 @@ jobs:
       - name: Extract Public API
         run: lute run extract-api --ref "${{ github.event.pull_request.head.sha }}" --out current-api.json
 
-      # Temporary preview baseline: extract v1.19.0 until a release attaches api.json.
-      - uses: actions/checkout@v6
-        with:
-          ref: v1.19.0
-          path: .api-diff-base
-
-      - name: Install Baseline Packages
-        working-directory: .api-diff-base
-        run: lute run install
-
-      - name: Extract Baseline Public API
-        run: |
-          set -euo pipefail
-          curl -fsSL -o "$RUNNER_TEMP/globalTypes.d.luau" https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.lua
-          luau-api extract --cwd .api-diff-base --entry src/init.luau --ref v1.19.0 --sourcemap sourcemap.json --defs "$RUNNER_TEMP/globalTypes.d.luau" --settings .vscode/settings.json --platform roblox --out base-api.json
-
       - uses: flipbook-labs/luau-api@v0.1.1
         with:
-          base: base-api.json
           current: current-api.json
