@@ -12,8 +12,8 @@ local Charm = require("@pkg/Charm")
 local ModuleLoader = require("@pkg/ModuleLoader")
 local Sift = require("@pkg/Sift")
 
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 local StoryModuleRecordStore = require("@root/stores/StoryModuleRecordStore")
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
 local debounce = require("@root/debounce")
 local excludeFromCharmFreeze = require("@root/stores/excludeFromCharmFreeze")
 local isOrphanedStoryModule = require("@root/isOrphanedStoryModule")
@@ -31,13 +31,16 @@ type StoryModuleRecord = StoryModuleRecordStore.StoryModuleRecord
 type StoryModuleRecords = StoryModuleRecordStore.StoryModuleRecords
 type StoryRequest = StoryModuleRecordStore.StoryRequest
 type CleanupFn = StoryModuleRecordStore.CleanupFn
-type StoryModuleRequestPriority = StoryModuleRequestPriority.StoryModuleRequestPriority
+type RequestPriority = RequestPriority.RequestPriority
 
 export type StorytellerStore = {
 	acquire: () -> CleanupFn,
 	start: () -> (),
 	stop: () -> (),
 	destroy: () -> (),
+
+	getRoots: () -> { Instance },
+	setRoots: (roots: { Instance }) -> (),
 
 	getLoadedStorybooks: () -> { LoadedStorybook },
 	getUnavailableStorybooks: () -> { UnavailableStorybook },
@@ -48,17 +51,19 @@ export type StorytellerStore = {
 
 	getStoryModuleRecord: (request: StoryRequest) -> StoryModuleRecord?,
 	getStoryModuleRecords: () -> StoryModuleRecords,
-	requestStoryModule: (priority: StoryModuleRequestPriority, storyRequest: StoryRequest) -> CleanupFn,
+	requestStoryModule: (priority: RequestPriority, storyRequest: StoryRequest) -> CleanupFn,
 }
 
 local IS_SANDBOXED = ModuleLoader.isSandboxed()
 
 local StorytellerStore = {}
 
-function StorytellerStore.new(root: Instance): StorytellerStore
+function StorytellerStore.new(roots: { Instance }): StorytellerStore
 	local self = {}
 
+	local activeRoots = table.clone(roots)
 	local connections: { RBXScriptConnection } = {}
+	local rootConnections: { RBXScriptConnection } = {}
 	local disposeStorybookModuleObserver: () -> ()
 	local disposeModulesSubscription: () -> ()
 	local disposeStoryModuleObserver: () -> ()
@@ -68,6 +73,8 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 
 	local pendingStorybookModules: { ModuleScript } = {}
 	local queuedStorybookModules: { [ModuleScript]: boolean } = {}
+	local activeStorybookGenerations: { [ModuleScript]: number } = {}
+	local nextStorybookGeneration = 0
 	local isProcessingStorybookModules = false
 	local storybookLoadGeneration = 0
 
@@ -122,9 +129,56 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 	self.getOrphanedStoryModules = getOrphanedStoryModules
 
 	local modulesQuery = query({
-		root = root,
+		roots = activeRoots,
 		selector = "ModuleScript",
 	})
+	self.getRoots = modulesQuery.getRoots
+
+	local function disconnectRootConnections()
+		for _, connection in rootConnections do
+			connection:Disconnect()
+		end
+		table.clear(rootConnections)
+	end
+
+	local setRoots: (nextRoots: { Instance }) -> ()
+
+	local function connectRootConnections()
+		disconnectRootConnections()
+		if not isRunning then
+			return
+		end
+
+		for _, root in activeRoots do
+			table.insert(
+				rootConnections,
+				root.Destroying:Connect(function()
+					local remaining: { Instance } = {}
+					for _, currentRoot in activeRoots do
+						if currentRoot ~= root then
+							table.insert(remaining, currentRoot)
+						end
+					end
+					setRoots(remaining)
+				end)
+			)
+		end
+	end
+
+	setRoots = function(nextRoots: { Instance })
+		if isDestroyed then
+			return
+		end
+
+		if Sift.Array.equals(activeRoots, nextRoots) then
+			return
+		end
+
+		activeRoots = table.clone(nextRoots)
+		modulesQuery.setRoots(activeRoots)
+		connectRootConnections()
+	end
+	self.setRoots = setRoots
 
 	local function classifyModules(modules: { Instance })
 		local stories: { ModuleScript } = {}
@@ -157,12 +211,21 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 	end
 
 	local function loadStorybook(storybookModule: ModuleScript)
+		local moduleGeneration = activeStorybookGenerations[storybookModule]
+		if moduleGeneration == nil then
+			return
+		end
+
 		local loader = ModuleLoader.createModuleLoader()
 
 		local storybook: LoadedStorybook?
 		local success, result = pcall(function()
 			storybook = loadStorybookModule(storybookModule, loader)
 		end)
+
+		if isDestroyed or not isRunning or activeStorybookGenerations[storybookModule] ~= moduleGeneration then
+			return
+		end
 
 		if success and storybook then
 			logger.info("loaded storybook", storybookModule:GetFullName())
@@ -260,7 +323,11 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 	end
 
 	local function queueStorybookModule(storybookModule: ModuleScript)
-		if queuedStorybookModules[storybookModule] then
+		if
+			not isRunning
+			or activeStorybookGenerations[storybookModule] == nil
+			or queuedStorybookModules[storybookModule]
+		then
 			return
 		end
 
@@ -288,10 +355,12 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 		isProcessingStorybookModules = false
 		table.clear(pendingStorybookModules)
 		table.clear(queuedStorybookModules)
+		table.clear(activeStorybookGenerations)
 
 		logger.info("stopped")
 
 		modulesQuery.stop()
+		disconnectRootConnections()
 
 		for _, connection in connections do
 			connection:Disconnect()
@@ -317,25 +386,39 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 		disposeModulesSubscription = Charm.listen(modulesQuery.get, classifyModules)
 
 		disposeStoryModuleObserver = Charm.observe(getStoryModuleSet, function(_, storyModule: ModuleScript)
+			local isActive = true
 			local changedConn = storyModule.Changed:Connect(debounce(function()
+				if not isActive then
+					return
+				end
 				setStoryModules(function(prev)
 					return table.clone(prev)
 				end)
 			end))
 
 			return function()
+				isActive = false
 				changedConn:Disconnect()
 			end
 		end)
 
 		disposeStorybookModuleObserver = Charm.observe(getStorybookModuleSet, function(_, storybookModule: ModuleScript)
+			nextStorybookGeneration += 1
+			local moduleGeneration = nextStorybookGeneration
+			activeStorybookGenerations[storybookModule] = moduleGeneration
 			queueStorybookModule(storybookModule)
 
 			local changedConn = storybookModule.Changed:Connect(debounce(function()
+				if activeStorybookGenerations[storybookModule] ~= moduleGeneration then
+					return
+				end
 				reloadStorybook(storybookModule)
 			end))
 
 			return function()
+				if activeStorybookGenerations[storybookModule] == moduleGeneration then
+					activeStorybookGenerations[storybookModule] = nil
+				end
 				queuedStorybookModules[storybookModule] = nil
 				unloadStorybook(storybookModule)
 				changedConn:Disconnect()
@@ -344,7 +427,7 @@ function StorytellerStore.new(root: Instance): StorytellerStore
 
 		modulesQuery.start()
 
-		table.insert(connections, root.Destroying:Connect(stop))
+		connectRootConnections()
 		table.insert(connections, script.Destroying:Connect(stop))
 
 		logger.info("started", {
@@ -398,7 +481,13 @@ end
 -- Caching relies on this computed staying dependency-free: a Charm signal
 -- read during new() would let it re-run and create a second store.
 StorytellerStore.get = Charm.computed(function(): StorytellerStore
-	return StorytellerStore.new(game)
+	--[[
+		@deprecated v1.20.0 -- Scanning `game` by default is deprecated. Pass
+		`roots` to `startDiscovery` instead. Storyteller 2.0 removes default
+		`game` scanning.
+	]]
+	local defaultRoots: { Instance } = { game }
+	return StorytellerStore.new(defaultRoots)
 end)
 
 return StorytellerStore

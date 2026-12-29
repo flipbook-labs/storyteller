@@ -1,11 +1,12 @@
 local ModuleLoader = require("@pkg/ModuleLoader")
 
 local ControlTypes = require("@root/controls/ControlTypes")
-local StoryModuleRequestPriority = require("@root/stores/enums/StoryModuleRequestPriority")
+local RequestPriority = require("@root/stores/enums/RequestPriority")
 
 type ModuleLoader = ModuleLoader.ModuleLoader
 
-export type StoryModuleRequestPriority = StoryModuleRequestPriority.StoryModuleRequestPriority
+export type RequestPriority = RequestPriority.RequestPriority
+export type StoryModuleRequestPriority = RequestPriority.RequestPriority
 
 export type StoryControlsSchema = ControlTypes.StoryControlsSchema
 export type StoryControls = ControlTypes.StoryControls
@@ -220,7 +221,7 @@ export type StoryRequest = {
 	storybook: LoadedStorybook,
 	-- Queued Interactive requests load ahead of Background ones, for a module
 	-- someone is waiting to see. `requestStoryModule` defaults to Background.
-	priority: StoryModuleRequestPriority?,
+	priority: RequestPriority?,
 }
 
 export type LoadedStoryModule = {

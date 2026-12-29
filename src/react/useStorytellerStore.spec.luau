@@ -24,7 +24,7 @@ local function createStore(): (StorytellerStore.StorytellerStore, Folder)
 	local folder = Instance.new("Folder")
 	table.insert(containers, folder)
 
-	local store = StorytellerStore.new(folder)
+	local store = StorytellerStore.new({ folder })
 	table.insert(stores, store)
 
 	return store, folder

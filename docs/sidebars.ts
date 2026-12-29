@@ -38,6 +38,7 @@ const sidebars: SidebarsConfig = {
 			},
 			items: [
 				'contributing/story-renderers',
+				'contributing/deprecations',
 				'contributing/creating-releases',
 			]
 		},

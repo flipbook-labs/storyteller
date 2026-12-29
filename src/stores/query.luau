@@ -1,10 +1,13 @@
 local Charm = require("@pkg/Charm")
+local Sift = require("@pkg/Sift")
+
+local getScanRoots = require("@root/stores/getScanRoots")
 
 local QUERY_STEP_COOLDOWN_SEC = 0.2
 
 export type QueryOptions = {
-	-- The root Instance that will have its descendants queried for matches.
-	root: Instance,
+	-- Root Instances whose subtrees (including each root itself) are queried for matches.
+	roots: { Instance },
 
 	-- Selector pattern that will be used to query for matches.
 	-- Read more: https://create.roblox.com/docs/reference/engine/classes/Instance#QueryDescendants
@@ -19,6 +22,9 @@ export type QueryResult = {
 	-- Returns a snapshot of the current matched Instances
 	get: () -> { Instance },
 
+	getRoots: () -> { Instance },
+	setRoots: (roots: { Instance }) -> (),
+
 	-- Destroys the query, disconnecting open connections and cleaning itself up.
 	destroy: () -> (),
 
@@ -27,6 +33,8 @@ export type QueryResult = {
 }
 
 local function query(options: QueryOptions): QueryResult
+	local activeRoots = table.clone(options.roots)
+	local getRoots, setActiveRoots = Charm.signal<<{ Instance }>>(activeRoots)
 	local getMatches, setMatches = Charm.signal<<{ Instance }>>({})
 
 	local isDestroyed = false
@@ -34,23 +42,47 @@ local function query(options: QueryOptions): QueryResult
 	local generation = 0
 
 	local function queryDescendants(): { Instance }
-		local matches = {}
+		local matches: { Instance } = {}
+		local seen: { [Instance]: true } = {}
 
-		if options.root:IsA(options.selector) then
-			local isMatch = if options.matcher then options.matcher(options.root) else true
-			if isMatch then
-				table.insert(matches, options.root)
+		local function addMatch(instance: Instance)
+			if seen[instance] then
+				return
 			end
+			if options.matcher and not options.matcher(instance) then
+				return
+			end
+			seen[instance] = true
+			table.insert(matches, instance)
 		end
 
-		for _, instance in options.root:QueryDescendants(options.selector) do
-			local isMatch = if options.matcher then options.matcher(instance) else true
-			if isMatch then
-				table.insert(matches, instance)
+		for _, root in getScanRoots(activeRoots) do
+			if root:IsA(options.selector) then
+				addMatch(root)
+			end
+
+			for _, instance in root:QueryDescendants(options.selector) do
+				addMatch(instance)
 			end
 		end
 
 		return matches
+	end
+
+	local function setRoots(nextRoots: { Instance })
+		if isDestroyed then
+			return
+		end
+		if Sift.Array.equals(activeRoots, nextRoots) then
+			return
+		end
+
+		activeRoots = table.clone(nextRoots)
+		setActiveRoots(activeRoots)
+
+		if isRunning then
+			setMatches(queryDescendants())
+		end
 	end
 
 	local function start()
@@ -88,6 +120,8 @@ local function query(options: QueryOptions): QueryResult
 
 	return {
 		get = getMatches,
+		getRoots = getRoots,
+		setRoots = setRoots,
 		destroy = destroy,
 
 		start = start,
