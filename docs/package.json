@@ -11,9 +11,9 @@
     "check": "astro check"
   },
   "dependencies": {
-    "@astrojs/starlight": "^0.34.0",
-    "astro": "^5.7.0",
-    "marked": "^15.0.0"
+    "@astrojs/starlight": "^0.43.4",
+    "astro": "^7.5.5",
+    "marked": "^18.4.5"
   },
   "engines": {
     "node": ">=24.0"
