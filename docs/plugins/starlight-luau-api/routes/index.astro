@@ -1,16 +1,17 @@
 ---
 import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
-import DocProse from "../../components/DocProse.astro";
+import DocProse from "../components/DocProse.astro";
 import {
   api,
-  BASE_PATH,
+  API_BASE_PATH,
   formatGenericNames,
   formatSummaryHtml,
   getCategories,
   getExportKind,
   getSortedTypes,
+  PACKAGE_TITLE,
   slugify,
-} from "../../lib/api";
+} from "../lib/api";
 
 const categories = getCategories();
 const types = getSortedTypes();
@@ -33,7 +34,7 @@ const headings = [
 <StarlightPage
   frontmatter={{
     title: "API Reference",
-    description: "Public functions, components, enums, and exported types for Storyteller.",
+    description: `Public exports and Luau types for ${PACKAGE_TITLE}.`,
     editUrl: false,
   }}
   headings={headings}
@@ -60,7 +61,7 @@ const headings = [
       <section class="api-category-section">
         <div class="api-category-header">
           <h2 id={`category-${group.slug}`}>{group.name}</h2>
-          <a class="api-category-link" href={`${BASE_PATH}/api/${group.slug}/`}>
+          <a class="api-category-link" href={`${API_BASE_PATH}/${group.slug}/`}>
             View section →
           </a>
         </div>
@@ -68,7 +69,7 @@ const headings = [
           {group.exports.map((exp) => {
             const kind = getExportKind(exp);
             return (
-              <a class="api-card" href={`${BASE_PATH}/api/${group.slug}/#${slugify(exp.name)}`}>
+              <a class="api-card" href={`${API_BASE_PATH}/${group.slug}/#${slugify(exp.name)}`}>
                 <div class="api-card-header">
                   <span class="api-card-name">{exp.name}</span>
                   <span class={`api-badge api-badge--${kind}`}>{kind}</span>
@@ -88,7 +89,7 @@ const headings = [
   <section class="api-category-section">
     <div class="api-category-header">
       <h2 id="exported-types">Exported Types</h2>
-      <a class="api-category-link" href={`${BASE_PATH}/api/types/`}>
+      <a class="api-category-link" href={`${API_BASE_PATH}/types/`}>
         View all →
       </a>
     </div>
@@ -104,7 +105,7 @@ const headings = [
           types.map((typeItem) => (
             <tr>
               <td>
-                <a href={`${BASE_PATH}/api/types/#${slugify(typeItem.name)}`}>
+                <a href={`${API_BASE_PATH}/types/#${slugify(typeItem.name)}`}>
                   <code>
                     {typeItem.name}
                     {formatGenericNames(typeItem.generics)}

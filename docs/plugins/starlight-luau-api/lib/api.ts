@@ -1,8 +1,10 @@
 import { marked } from "marked";
-import rawApi from "../data/api.json";
+import { api as rawApi, config } from "virtual:starlight-luau-api";
 
-export const REPO_URL = "https://github.com/flipbook-labs/storyteller";
+export const REPO_URL = config.repoUrl;
 export const BASE_PATH = import.meta.env.BASE_URL.replace(/\/$/, "");
+export const API_BASE_PATH = `${BASE_PATH}/${config.baseRoute}`;
+export const PACKAGE_TITLE = config.packageTitle;
 
 export interface SourceLocation {
   file: string;
@@ -127,7 +129,7 @@ export type DocSegment =
   | { kind: "code"; code: string; lang: string; title?: string }
   | { kind: "aside"; variant: AsideVariant; title?: string; html: string };
 
-export const api: ApiSurface = rawApi as unknown as ApiSurface;
+export const api: ApiSurface = rawApi;
 
 export function slugify(value: string): string {
   return value
@@ -170,11 +172,11 @@ export function getSortedTypes(): TypeExport[] {
 const symbolUrlMap = new Map<string, string>();
 for (const group of getCategories()) {
   for (const exp of group.exports) {
-    symbolUrlMap.set(exp.name, `${BASE_PATH}/api/${group.slug}/#${slugify(exp.name)}`);
+    symbolUrlMap.set(exp.name, `${API_BASE_PATH}/${group.slug}/#${slugify(exp.name)}`);
   }
 }
 for (const typeExp of getSortedTypes()) {
-  symbolUrlMap.set(typeExp.name, `${BASE_PATH}/api/types/#${slugify(typeExp.name)}`);
+  symbolUrlMap.set(typeExp.name, `${API_BASE_PATH}/types/#${slugify(typeExp.name)}`);
 }
 
 export function resolveSymbolUrl(name: string): string | undefined {

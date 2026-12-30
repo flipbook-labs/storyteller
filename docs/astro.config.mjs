@@ -1,43 +1,6 @@
-import { readFileSync, existsSync } from "node:fs";
 import { defineConfig } from "astro/config";
 import starlight from "@astrojs/starlight";
-
-function slugify(value) {
-  return value
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "");
-}
-
-function getApiSidebarItems() {
-  const items = [{ label: "Overview", link: "/api/" }];
-  const apiPath = new URL("./src/data/api.json", import.meta.url);
-
-  if (existsSync(apiPath)) {
-    const api = JSON.parse(readFileSync(apiPath, "utf8"));
-    const categories = new Set();
-    for (const exp of Object.values(api.values ?? {})) {
-      categories.add(exp.category || "Other");
-    }
-
-    const order = Array.isArray(api.categoryOrder) ? api.categoryOrder : [];
-    const ordered = [...categories].sort((a, b) => {
-      const idxA = order.indexOf(a);
-      const idxB = order.indexOf(b);
-      if (idxA !== -1 && idxB !== -1) return idxA - idxB;
-      if (idxA !== -1) return -1;
-      if (idxB !== -1) return 1;
-      return a.localeCompare(b);
-    });
-
-    for (const name of ordered) {
-      items.push({ label: name, link: `/api/${slugify(name)}/` });
-    }
-  }
-
-  items.push({ label: "Types", link: "/api/types/" });
-  return items;
-}
+import { starlightLuauApi } from "./plugins/starlight-luau-api/index.ts";
 
 export default defineConfig({
   site: "https://flipbook-labs.github.io",
@@ -49,6 +12,12 @@ export default defineConfig({
     starlight({
       title: "Storyteller",
       description: "Discovery and rendering of UI stories in Roblox.",
+      plugins: [
+        starlightLuauApi({
+          apiPath: "./src/data/api.json",
+          repoUrl: "https://github.com/flipbook-labs/storyteller",
+        }),
+      ],
       favicon: "/favicon.svg",
       logo: {
         light: "./src/assets/logo-light.svg",
@@ -85,7 +54,7 @@ export default defineConfig({
         },
         {
           label: "API Reference",
-          items: getApiSidebarItems(),
+          items: [],
         },
         {
           label: "Contributing",

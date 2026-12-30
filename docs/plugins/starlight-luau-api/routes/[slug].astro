@@ -1,15 +1,16 @@
 ---
 import StarlightPage from "@astrojs/starlight/components/StarlightPage.astro";
-import TypeEntry from "../../components/TypeEntry.astro";
-import ValueEntry from "../../components/ValueEntry.astro";
+import TypeEntry from "../components/TypeEntry.astro";
+import ValueEntry from "../components/ValueEntry.astro";
 import {
   formatGenericNames,
   getCategories,
   getSortedTypes,
+  PACKAGE_TITLE,
   slugify,
   type CategoryGroup,
   type TypeExport,
-} from "../../lib/api";
+} from "../lib/api";
 
 interface CategoryPageProps {
   pageKind: "category";
@@ -50,8 +51,8 @@ const props = Astro.props;
 const title = props.pageKind === "types" ? "Types" : props.group.name;
 const description =
   props.pageKind === "types"
-    ? "Exported Luau type definitions for Storyteller."
-    : `Storyteller ${props.group.name} API reference.`;
+    ? `Exported Luau type definitions for ${PACKAGE_TITLE}.`
+    : `${PACKAGE_TITLE} ${props.group.name} API reference.`;
 
 const headings =
   props.pageKind === "types"
