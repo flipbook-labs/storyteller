@@ -244,9 +244,21 @@ export function renderTypeHtml(expr: TypeExpr): string {
       return needsParens ? `(${inner})?` : `${inner}?`;
     }
     case "Union":
-      return (expr.members ?? []).map(renderTypeHtml).join(" | ");
+      return (expr.members ?? [])
+        .map((member) => {
+          const rendered = renderTypeHtml(member);
+          return member.tag === "Function" ? `(${rendered})` : rendered;
+        })
+        .join(" | ");
     case "Intersection":
-      return (expr.members ?? []).map(renderTypeHtml).join(" &amp; ");
+      return (expr.members ?? [])
+        .map((member) => {
+          const rendered = renderTypeHtml(member);
+          return member.tag === "Function" || member.tag === "Union"
+            ? `(${rendered})`
+            : rendered;
+        })
+        .join(" &amp; ");
     case "Array":
       return `{ ${expr.inner ? renderTypeHtml(expr.inner) : "unknown"} }`;
     case "Table": {
