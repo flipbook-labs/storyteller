@@ -101,32 +101,12 @@ jobs:
       - name: Install Packages
         run: lute run install
 
-      - name: Resolve Latest Release
-        id: latest-release
+      - name: Extract Public API Snapshots
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          tag="$(gh release view --json tagName --jq .tagName)"
-          echo "tag=$tag" >> "$GITHUB_OUTPUT"
-
-      - name: Checkout Latest Release
-        uses: actions/checkout@v6
-        with:
-          ref: ${{ steps.latest-release.outputs.tag }}
-          path: .tmp-base
-
-      - name: Install Baseline Packages
-        working-directory: .tmp-base
-        run: |
-          set -euo pipefail
-          rokit install --no-trust-check
-          lute run install
-
-      - name: Extract Public API Snapshots
-        run: |
-          set -euo pipefail
-          lute run extract-api --cwd .tmp-base --ref "${{ steps.latest-release.outputs.tag }}" --out base-api.json
+          lute run extract-baseline-api --out base-api.json
           lute run extract-api --ref "${{ github.event.pull_request.head.sha }}" --out current-api.json
 
       - uses: flipbook-labs/luau-api@v0.2.0
