@@ -83,3 +83,33 @@ jobs:
 
       - name: Run Luau analysis
         run: lute run analyze --include-build
+
+  api-diff:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    if: github.event_name == 'pull_request'
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v6
+
+      - uses: CompeyDev/setup-rokit@b6ae4cc687c3e594f679977282191d4719daaf17 # v0.2.2
+        with:
+          version: v1.2.0
+
+      - name: Install Packages
+        run: lute run install
+
+      - name: Extract Public API Snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          lute run extract-baseline-api --out base-api.json
+          lute run extract-api --ref "${{ github.event.pull_request.head.sha }}" --out current-api.json
+
+      - uses: flipbook-labs/luau-api@v0.2.0
+        with:
+          base: base-api.json
+          current: current-api.json
