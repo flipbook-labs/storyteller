@@ -104,6 +104,6 @@ jobs:
       - name: Extract Public API
         run: lute run extract-api --ref "${{ github.event.pull_request.head.sha }}" --out current-api.json
 
-      - uses: flipbook-labs/luau-api@v0.1.1
+      - uses: flipbook-labs/luau-api@v0.2.0
         with:
           current: current-api.json
