@@ -21,11 +21,15 @@ args:add("ref", "option", {
 	help = "Ref label stored in the extracted API JSON",
 	default = "working tree",
 })
+args:add("cwd", "option", {
+	help = "Repository root directory to extract from",
+})
 args:parse({ ... })
 
 local entryPath = args:get("entry") or "src/init.luau"
 local outputPath = args:get("out") or "api.json"
 local refLabel = args:get("ref") or "working tree"
+local cwdPath = args:get("cwd")
 
 local globalDefsPath = path.format(path.join(system.tmpdir(), "globalTypes.d.luau"))
 logger.debug("fetching Luau global type definitions")
@@ -36,7 +40,7 @@ run("curl", {
 	"https://raw.githubusercontent.com/JohnnyMorganz/luau-lsp/main/scripts/globalTypes.d.lua",
 })
 
-run("luau-api", {
+local extractArgs: { string | number | boolean | path.Pathlike } = {
 	"extract",
 	"--entry",
 	entryPath,
@@ -52,4 +56,10 @@ run("luau-api", {
 	"roblox",
 	"--out",
 	outputPath,
-})
+}
+if cwdPath then
+	table.insert(extractArgs, "--cwd")
+	table.insert(extractArgs, cwdPath)
+end
+
+run("luau-api", extractArgs)

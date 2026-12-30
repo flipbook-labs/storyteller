@@ -101,9 +101,15 @@ jobs:
       - name: Install Packages
         run: lute run install
 
-      - name: Extract Public API
-        run: lute run extract-api --ref "${{ github.event.pull_request.head.sha }}" --out current-api.json
+      - name: Extract Public API Snapshots
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          lute run extract-baseline-api --out base-api.json
+          lute run extract-api --ref "${{ github.event.pull_request.head.sha }}" --out current-api.json
 
       - uses: flipbook-labs/luau-api@v0.2.0
         with:
+          base: base-api.json
           current: current-api.json
