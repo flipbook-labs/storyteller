@@ -17,7 +17,7 @@ type ModuleLoader = ModuleLoader.ModuleLoader
 	is required for handling the requiring of the module.
 
 	This function will throw if the return value of `storybookModule` does not
-	conform to [Storybook format](/docs/story-format#storybook), or if the
+	conform to [Storybook format](/storyteller/reference/story-format/#storybook), or if the
 	source has a syntax error that `require` would normally fail for.
 
 	@tag Storybook

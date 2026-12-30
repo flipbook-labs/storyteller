@@ -14,7 +14,7 @@ type ModuleLoader = ModuleLoader.ModuleLoader
 	`stories` as an array or a dictionary. Group-level `summary`, `controls`,
 	`packages`, `props`, and `journeys` become defaults for each Story. Stories
 	are returned in array order, or sorted by key for dictionaries. See the
-	[Story format](/docs/reference/story-format#multiple-stories-in-one-module)
+	[Story format](/storyteller/reference/story-format/#multiple-stories-in-one-module)
 	for details.
 
 	Pass a [ModuleLoader](https://github.com/flipbook-labs/module-loader) as

@@ -1,6 +1,9 @@
-# Contributing
+---
+title: Contributing
+description: Set up your local Storyteller development environment, run tests, and build the package.
+---
 
-Thank you for your interest in contributing to Storyteller! This guide will help you get your environment setup so you can have the best possible development experience.
+Thank you for your interest in contributing to Storyteller! This guide will help you get your environment set up so you can have the best possible development experience.
 
 ## First-time setup
 
@@ -12,13 +15,13 @@ With the above requirements satisfied, run the following commands from your clon
 
 ```sh
 # Install command-line tools (like Lute)
-$ rokit install
+rokit install
 
 # Install packages
-$ lute run install
+lute run install
 
 # Install development tools
-$ npm ci
+npm ci
 ```
 
 ## Testing
@@ -26,13 +29,13 @@ $ npm ci
 Run the following to run all unit tests for the project:
 
 ```sh
-$ lute run test
+lute run test
 ```
 
 The tests run in the cloud through Open Cloud Luau Execution, so `lute run test` needs an API key in the `ROBLOX_API_KEY` environment variable or a `.env` file (see `.env.template`). Without a key, you can still check that the test place builds:
 
 ```sh
-$ lute run test --build-only
+lute run test --build-only
 ```
 
 Pull requests from forks run the tests in CI once a maintainer approves them, so you do not need a key to contribute.
@@ -50,11 +53,11 @@ Storyteller's source code uses string requires, the same syntax as our Lute scri
 Run the following to build the project:
 
 ```sh
-$ lute run build
+lute run build
 ```
 
 By default, the project is built for a production environment, so all development files like our unit tests are pruned from the resulting build. To keep development files, pass the `--channel` flag to set the environment to build for:
 
 ```sh
-$ lute run build --channel dev
+lute run build --channel dev
 ```

@@ -1,4 +1,7 @@
-# API Direction and Deprecations
+---
+title: API Direction and Deprecations
+description: Storyteller's API design rules and how to mark deprecated exports, types, and behaviors.
+---
 
 Storyteller is a UI-framework-agnostic runtime library for discovering, loading, and rendering stories. This guide covers Storyteller's API design rules and how to mark deprecated exports, types, and behaviors.
 

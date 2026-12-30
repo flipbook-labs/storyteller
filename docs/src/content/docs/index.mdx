@@ -1,0 +1,91 @@
+---
+title: Introduction
+description: Discovery, cacheless loading, and rendering of UI stories in Roblox.
+---
+
+import { Card, CardGrid, Code, LinkCard, TabItem, Tabs } from "@astrojs/starlight/components";
+import { packageVersion } from "../../lib/version";
+
+export const wallySnippet = `[dependencies]\nStoryteller = "flipbook-labs/storyteller@${packageVersion}"`;
+export const luteSnippet = `storyteller = {\n\trev = "v${packageVersion}",\n\tsourceKind = "github",\n\tsource = "https://github.com/flipbook-labs/storyteller",\n},`;
+
+Storyteller finds, loads, and renders UI stories in Roblox, and powers [Flipbook](https://github.com/flipbook-labs/flipbook). It loads modules without Roblox's `require` cache, so a storybook host picks up edits without restarting.
+
+<CardGrid>
+  <Card title="Discovery and validation" icon="magnifier">
+    Find `.storybook` and `.story` ModuleScripts anywhere in the DataModel and validate their schemas before rendering.
+  </Card>
+  <Card title="Cacheless loading" icon="rocket">
+    Reload edited stories and their dependencies in isolation using ModuleLoader so previews stay current.
+  </Card>
+  <Card title="Multi-framework renderers" icon="puzzle">
+    Render React, Roact, Fusion, Vide, Iris, or plain Roblox Gui instances, with partial UI Labs and Hoarcekat compatibility.
+  </Card>
+  <Card title="Controls and lifecycle" icon="setting">
+    Hydrate interactive story controls and drive mount, update, and unmount lifecycles imperatively or through React hooks.
+  </Card>
+</CardGrid>
+
+## Install
+
+<Tabs>
+  <TabItem label="Wally">
+    <Code code={wallySnippet} lang="toml" />
+  </TabItem>
+  <TabItem label="Lute">
+    Add Storyteller to `pkg.luau` and run `lute pkg install --vendor`:
+
+    <Code code={luteSnippet} lang="luau" />
+  </TabItem>
+  <TabItem label="Roblox Model">
+    Download `Storyteller.rbxm` from the [latest GitHub release](https://github.com/flipbook-labs/storyteller/releases/latest) under Assets and drag it into Roblox Studio.
+  </TabItem>
+</Tabs>
+
+## Quick start
+
+Find a storybook, load one of its stories, and render it into any `Instance`:
+
+```luau
+local Storyteller = require("@pkg/Storyteller")
+
+local storybookModule = Storyteller.findStorybookModules(game)[1]
+local storybook = Storyteller.loadStorybookModule(storybookModule)
+
+local storyModule = Storyteller.findStoryModules(storybook)[1]
+local story = Storyteller.loadStories(storyModule, storybook)[1]
+
+local container = Instance.new("ScreenGui")
+container.Parent = game:GetService("StarterGui")
+local mounted = Storyteller.mountStory(container, story)
+
+-- When the story closes:
+mounted.unmount()
+```
+
+The load functions throw when a module fails to load, so wrap them in `pcall` in production code.
+
+## Next steps
+
+<CardGrid>
+  <LinkCard
+    title="API Reference"
+    description="Browse every exported function, component, enum, and Luau type."
+    href="/storyteller/api/"
+  />
+  <LinkCard
+    title="Story Format"
+    description="Learn the fields and middleware hooks supported by .storybook and .story modules."
+    href="/storyteller/reference/story-format/"
+  />
+  <LinkCard
+    title="Story Renderers"
+    description="See supported UI frameworks and how to add a custom StoryRenderer."
+    href="/storyteller/contributing/story-renderers/"
+  />
+  <LinkCard
+    title="Contributing"
+    description="Set up the toolchain, run checks, and build Storyteller locally."
+    href="/storyteller/contributing/"
+  />
+</CardGrid>

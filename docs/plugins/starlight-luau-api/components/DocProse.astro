@@ -1,0 +1,27 @@
+---
+import { Aside, Code } from "@astrojs/starlight/components";
+import { splitDocComment } from "../lib/api";
+
+interface Props {
+  markdown: string;
+}
+
+const { markdown } = Astro.props;
+const segments = splitDocComment(markdown);
+---
+
+<div class="api-doc-prose">
+  {
+    segments.map((segment) =>
+      segment.kind === "code" ? (
+        <Code code={segment.code} lang={segment.lang} title={segment.title} />
+      ) : segment.kind === "aside" ? (
+        <Aside type={segment.variant} title={segment.title}>
+          <Fragment set:html={segment.html} />
+        </Aside>
+      ) : (
+        <Fragment set:html={segment.html} />
+      )
+    )
+  }
+</div>

@@ -6,7 +6,7 @@ local constants = require("@root/constants")
 
 	No validation is performed on the internals of the module. Only name and class are checked.
 
-	See [Storyteller.loadStorybookModule] for validation of the module source.
+	See [loadStorybookModule] for validation of the module source.
 
 	@within Storyteller
 	@tag Validation
