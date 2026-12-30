@@ -42,6 +42,9 @@ function getApiSidebarItems() {
 export default defineConfig({
   site: "https://flipbook-labs.github.io",
   base: "/storyteller",
+  redirects: {
+    "/api/Storyteller": "/storyteller/api/",
+  },
   integrations: [
     starlight({
       title: "Storyteller",

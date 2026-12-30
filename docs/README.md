@@ -15,6 +15,6 @@ This extracts the public API JSON, installs Node dependencies if needed, and sta
 ## Build
 
 ```sh
-lute run extract-api
+lute run extract-api --out docs/src/data/api.json
 npm run build --prefix docs
 ```

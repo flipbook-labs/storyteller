@@ -2,7 +2,7 @@
 
 Storyteller finds, loads, and renders UI stories in Roblox, and powers the [Flipbook](https://github.com/flipbook-labs/flipbook) storybook plugin. It loads stories without Roblox's `require` cache, so a storybook app picks up edits without restarting.
 
-API reference lives at [flipbook-labs.github.io/storyteller](https://flipbook-labs.github.io/storyteller/api/Storyteller).
+API reference lives at [flipbook-labs.github.io/storyteller](https://flipbook-labs.github.io/storyteller/api/).
 
 ## Install
 
@@ -44,7 +44,7 @@ local mounted = Storyteller.mountStory(container, story)
 mounted.unmount()
 ```
 
-The load functions throw when a module fails to load, so wrap them in `pcall` in real code. Storybook apps built with React can use `StorytellerProvider`, `useStorybooks`, `useStory`, and `StoryContainer` instead. See the [API reference](https://flipbook-labs.github.io/storyteller/api/Storyteller) for every function.
+The load functions throw when a module fails to load, so wrap them in `pcall` in real code. Storybook apps built with React can use `StorytellerProvider`, `useStorybooks`, `useStory`, and `StoryContainer` instead. See the [API reference](https://flipbook-labs.github.io/storyteller/api/) for every function.
 
 ## Story format
 
