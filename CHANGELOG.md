@@ -2,6 +2,22 @@
 
 All notable changes to this project will be documented in this file.
 
+## v1.21.1
+
+Fixes 1 · Internal 3
+
+### Fixes
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-docs-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-docs-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-docs-light.png" alt="Docs" height="18" align="texttop" /></picture> Fix React hook doc examples, document `loadStorybookModule`'s optional loader, and remove `fusion` from legacy package docs. ([#288](https://github.com/flipbook-labs/storyteller/pull/288))
+
+### Internal
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-ci-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-ci-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-ci-light.png" alt="CI" height="18" align="texttop" /></picture> Report and gate changes to the public API against the latest release on each pull request. ([#261](https://github.com/flipbook-labs/storyteller/pull/261))
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-docs-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-docs-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-docs-light.png" alt="Docs" height="18" align="texttop" /></picture> Replace Moonwave and Docusaurus with a Lute API doc extractor and an Astro Starlight docs site. ([#279](https://github.com/flipbook-labs/storyteller/pull/279))
+
+<picture><source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.svg" /><img src="https://raw.githubusercontent.com/flipbook-labs/storyteller/main/.changes/assets/kind-tooling-light.png" alt="Tooling" height="18" align="texttop" /></picture> Type the `new` test helper's `props` parameter as `{ [string]: unknown }?` and drop its `no_any` lint ignore. ([#287](https://github.com/flipbook-labs/storyteller/pull/287))
+
 ## v1.21.0
 
 Features 1 · Changes 1
