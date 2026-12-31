@@ -603,21 +603,27 @@ describe("error boundary", function()
 	test("preserves component state and instance identity across healthy updates", function()
 		local mockOnError = jest.fn()
 		local mountCount = 0
+		local unmountCount = 0
+		local setCount: ((value: number) -> ())?
 
 		local function StatefulStory(props: {
 			controls: {
 				label: string?,
 			},
 		}): React.ReactNode
-			local instanceId = React.useRef(0)
-			if instanceId.current == 0 then
+			local count, updateCount = React.useState(0)
+			setCount = updateCount
+
+			React.useEffect(function()
 				mountCount += 1
-				instanceId.current = mountCount
-			end
+				return function()
+					unmountCount += 1
+				end
+			end, {})
 
 			return (
 				React.createElement("TextLabel", {
-					Text = `{instanceId.current}:{props.controls.label}`,
+					Text = `{count}:{props.controls.label}`,
 				}) :: unknown
 			) :: React.ReactNode
 		end
@@ -637,8 +643,16 @@ describe("error boundary", function()
 
 		local initialLabel = container:FindFirstChildWhichIsA("TextLabel")
 		assert(initialLabel, "no TextLabel found")
-		expect(initialLabel.Text).toBe("1:First")
+		expect(initialLabel.Text).toBe("0:First")
 		expect(mountCount).toBe(1)
+		expect(unmountCount).toBe(0)
+
+		assert(setCount, "setCount was not assigned")
+		act(function()
+			setCount(42)
+		end)
+
+		expect(initialLabel.Text).toBe("42:First")
 
 		local nextControls: StoryControls = {
 			label = "Second",
@@ -652,11 +666,18 @@ describe("error boundary", function()
 		local updatedLabel = container:FindFirstChildWhichIsA("TextLabel")
 		assert(updatedLabel, "no TextLabel found after update")
 		expect(updatedLabel).toBe(initialLabel)
-		expect(updatedLabel.Text).toBe("1:Second")
+		expect(updatedLabel.Text).toBe("42:Second")
 		expect(mountCount).toBe(1)
+		expect(unmountCount).toBe(0)
 		expect(mockOnError).never.toHaveBeenCalled()
 
 		lifecycle.unmount()
+
+		act(function()
+			task.wait()
+		end)
+
+		expect(unmountCount).toBe(1)
 	end)
 
 	test("renders without an error boundary when React.Component is absent", function()
