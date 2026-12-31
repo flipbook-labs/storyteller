@@ -1586,4 +1586,65 @@ describe("shared dependency reloads", function()
 			expect(record.stories[1].name).toBe("Healthy 2")
 		end, { timeout = 5 })
 	end)
+
+	test("keeps healthy siblings sharing one dependency cache when another story throws between them", function()
+		local root = createRoot()
+		local dependencyLoadCount = Instance.new("IntValue")
+		dependencyLoadCount.Name = "DependencyLoadCount"
+		dependencyLoadCount.Parent = root
+
+		local dependency = Instance.new("ModuleScript")
+		dependency.Name = "Dependency"
+		dependency.Parent = root
+		local function setDependencyVersion(version: number)
+			dependency.Source = "script.Parent.DependencyLoadCount.Value += 1\n" .. `return \{ version = {version} \}`
+		end
+		setDependencyVersion(1)
+
+		local storybook: types.LoadedStorybook = {
+			name = "Storybook",
+			source = Instance.new("ModuleScript"),
+			storyRoots = {},
+		}
+
+		local first = createSharedStory(root, "First", storybook)
+
+		local brokenModule = Instance.new("ModuleScript")
+		brokenModule.Name = "Broken.story"
+		brokenModule.Source = 'error("broken story")'
+		brokenModule.Parent = root
+		local broken: StoryRequest = {
+			storyModule = brokenModule,
+			storybook = storybook,
+		}
+
+		local third = createSharedStory(root, "Third", storybook)
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Background, first)
+		recordStore.request(RequestPriority.Background, broken)
+		recordStore.request(RequestPriority.Background, third)
+
+		waitFor(function()
+			local firstDep = readStoryDependency(first)
+			local thirdDep = readStoryDependency(third)
+			local brokenRecord = getRecord(broken)
+			assert(brokenRecord and brokenRecord.status == "Unavailable", "expected the broken story to fail")
+			expect(firstDep.version).toBe(1)
+			expect(thirdDep).toBe(firstDep)
+		end)
+		expect(dependencyLoadCount.Value).toBe(1)
+
+		setDependencyVersion(2)
+
+		waitFor(function()
+			local firstDep = readStoryDependency(first)
+			local thirdDep = readStoryDependency(third)
+			expect(firstDep.version).toBe(2)
+			expect(thirdDep.version).toBe(2)
+			expect(thirdDep).toBe(firstDep)
+		end, { timeout = 5 })
+		task.wait(0.2)
+		expect(dependencyLoadCount.Value).toBe(2)
+	end)
 end)

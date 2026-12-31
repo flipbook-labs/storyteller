@@ -567,43 +567,37 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			Storybook instead. `loadStoryModuleData` is told the Storybook is
 			already loaded, so it doesn't run it again.
 		]]
-		local storybook = entry.request.storybook
-		pcall(function()
-			storybook = loadStorybookModule(storybook.source, loader)
-		end)
-		local success, result = pcall(function()
-			loader.require(entry.request.storyModule)
-			return loadStoryModuleData(entry.request.storyModule, storybook, loader, true)
-		end)
+		local function runLoad(activeLoader: ModuleLoader.ModuleLoader)
+			local activeStorybook = entry.request.storybook
+			pcall(function()
+				activeStorybook = loadStorybookModule(activeStorybook.source, activeLoader)
+			end)
+			return pcall(function()
+				activeLoader.require(entry.request.storyModule)
+				return loadStoryModuleData(entry.request.storyModule, activeStorybook, activeLoader, true)
+			end)
+		end
+
+		local success, result = runLoad(loader)
 
 		if not success then
 			local problem = describeLoadError(loader, result)
 
-			if
-				sharedLoader
-				and not isDestroyed
-				and loaderEntries[storybookSource] == loaderEntry
-				and sharedLoader == loaderEntry.sharedLoader
-			then
-				--[[
-					If this entry has never loaded before, it may have required
-					a working dependency before throwing. Attaching the failed
-					shared loader keeps that dependency's watch connection alive
-					after rotation so fixing it still triggers a reload.
-				]]
-				if entry.refCount > 0 and not entry.currentLoader and not entry.currentSharedLoader then
-					promoteSharedLoader(loaderEntry, entry, sharedLoader)
-				end
-
+			if sharedLoader and tostring(result):find("Requested module was required recursively", 1, true) then
 				--[[
 					ModuleLoader leaves a module with a syntax error registered
 					as unloaded, so a later Story requiring the same module on
-					this loader fails with a recursive-require error instead of
-					the syntax error. Rotating the shared loader keeps sibling
-					Stories seeing the real syntax error while retaining any
-					retired loader that still backs loaded or watched modules.
+					the shared loader fails with a recursive-require error
+					instead of the syntax error. Re-running this Story alone on
+					a throwaway loader recovers the real error without rotating
+					the shared loader and splitting healthy siblings' caches.
 				]]
-				rotateSharedLoader(storybookSource, loaderEntry)
+				local retryLoader = ModuleLoader.createModuleLoader()
+				local retrySuccess, retryResult = runLoad(retryLoader)
+				if not retrySuccess then
+					problem = describeLoadError(retryLoader, retryResult)
+				end
+				retryLoader.clear()
 			end
 
 			--[[
