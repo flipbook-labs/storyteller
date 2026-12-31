@@ -1455,4 +1455,135 @@ describe("shared dependency reloads", function()
 		task.wait(0.5)
 		expect(dependencyLoadCount.Value).toBe(2)
 	end)
+
+	test("reloads when a dependency is fixed after an initial story load fails", function()
+		local root = createRoot()
+		local config = Instance.new("ModuleScript")
+		config.Name = "Config"
+		config.Source = "return { isValid = false }"
+		config.Parent = root
+
+		local storybook: types.LoadedStorybook = {
+			name = "Storybook",
+			source = Instance.new("ModuleScript"),
+			storyRoots = {},
+		}
+
+		local storyModule = Instance.new("ModuleScript")
+		storyModule.Name = "Configured.story"
+		storyModule.Source = [[
+			local config = require(script.Parent.Config)
+			assert(config.isValid, "invalid config")
+			return {
+				name = "Configured",
+				story = function() end,
+			}
+		]]
+		storyModule.Parent = root
+
+		local request: StoryRequest = {
+			storyModule = storyModule,
+			storybook = storybook,
+		}
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Interactive, request)
+
+		waitFor(function()
+			local record = getRecord(request)
+			assert(record and record.status == "Unavailable", "expected the initial load to fail")
+			expect(record.problem).toMatch("invalid config")
+		end)
+
+		config.Source = "return { isValid = true }"
+
+		waitFor(function()
+			local record = getRecord(request)
+			assert(record and record.status == "Loaded", "expected fixing the dependency to reload the story")
+			expect(record.stories[1].name).toBe("Configured")
+		end, { timeout = 5 })
+	end)
+
+	test("reports the syntax error instead of recursive require after a sibling story succeeded", function()
+		local root = createRoot()
+		local healthyDep = Instance.new("ModuleScript")
+		healthyDep.Name = "HealthyDependency"
+		healthyDep.Source = "return { version = 1 }"
+		healthyDep.Parent = root
+
+		local brokenDep = Instance.new("ModuleScript")
+		brokenDep.Name = "BrokenDependency"
+		brokenDep.Source = "return ("
+		brokenDep.Parent = root
+
+		local storybook: types.LoadedStorybook = {
+			name = "Storybook",
+			source = Instance.new("ModuleScript"),
+			storyRoots = {},
+		}
+
+		local healthyStory = Instance.new("ModuleScript")
+		healthyStory.Name = "Healthy.story"
+		healthyStory.Source = [[
+			local dep = require(script.Parent.HealthyDependency)
+			return {
+				name = "Healthy " .. dep.version,
+				story = function() end,
+			}
+		]]
+		healthyStory.Parent = root
+
+		local function createBrokenDepStory(name: string): StoryRequest
+			local storyModule = Instance.new("ModuleScript")
+			storyModule.Name = `{name}.story`
+			storyModule.Source = [[
+				require(script.Parent.BrokenDependency)
+				return {
+					name = "Broken",
+					story = function() end,
+				}
+			]]
+			storyModule.Parent = root
+			return {
+				storyModule = storyModule,
+				storybook = storybook,
+			}
+		end
+
+		local healthy: StoryRequest = {
+			storyModule = healthyStory,
+			storybook = storybook,
+		}
+		local first = createBrokenDepStory("First")
+		local second = createBrokenDepStory("Second")
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Interactive, healthy)
+
+		waitFor(function()
+			local record = getRecord(healthy)
+			assert(record and record.status == "Loaded", "expected the healthy sibling to load first")
+			expect(record.stories[1].name).toBe("Healthy 1")
+		end)
+
+		recordStore.request(RequestPriority.Interactive, first)
+		recordStore.request(RequestPriority.Interactive, second)
+
+		waitFor(function()
+			local firstRecord = getRecord(first)
+			local secondRecord = getRecord(second)
+			assert(firstRecord and firstRecord.status == "Unavailable", "expected first story to fail")
+			assert(secondRecord and secondRecord.status == "Unavailable", "expected second story to fail")
+			expect(firstRecord.problem).never.toMatch("Requested module was required recursively")
+			expect(secondRecord.problem).never.toMatch("Requested module was required recursively")
+		end)
+
+		healthyDep.Source = "return { version = 2 }"
+
+		waitFor(function()
+			local record = getRecord(healthy)
+			assert(record and record.status == "Loaded", "expected the healthy sibling to keep reloading")
+			expect(record.stories[1].name).toBe("Healthy 2")
+		end, { timeout = 5 })
+	end)
 end)

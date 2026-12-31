@@ -584,14 +584,24 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				and not isDestroyed
 				and loaderEntries[storybookSource] == loaderEntry
 				and sharedLoader == loaderEntry.sharedLoader
-				and sharedLoader.refCount == 0
 			then
+				--[[
+					If this entry has never loaded before, it may have required
+					a working dependency before throwing. Attaching the failed
+					shared loader keeps that dependency's watch connection alive
+					after rotation so fixing it still triggers a reload.
+				]]
+				if entry.refCount > 0 and not entry.currentLoader and not entry.currentSharedLoader then
+					promoteSharedLoader(loaderEntry, entry, sharedLoader)
+				end
+
 				--[[
 					ModuleLoader leaves a module with a syntax error registered
 					as unloaded, so a later Story requiring the same module on
 					this loader fails with a recursive-require error instead of
-					the syntax error. Rotating an unused shared loader avoids
-					poisoning sibling Stories with that error.
+					the syntax error. Rotating the shared loader keeps sibling
+					Stories seeing the real syntax error while retaining any
+					retired loader that still backs loaded or watched modules.
 				]]
 				rotateSharedLoader(storybookSource, loaderEntry)
 			end
