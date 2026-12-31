@@ -13,12 +13,13 @@ type ModuleLoader = ModuleLoader.ModuleLoader
 --[=[
 	Loads the source of a Storybook module.
 
-	A [ModuleLoader](https://github.com/flipbook-labs/module-loader) instance
-	is required for handling the requiring of the module.
+	Pass a [ModuleLoader](https://github.com/flipbook-labs/module-loader) as
+	`providedLoader` to share a loader cache across calls. Otherwise Storyteller
+	creates a fresh loader for this call.
 
-	This function will throw if the return value of `storybookModule` does not
-	conform to [Storybook format](/storyteller/reference/story-format/#storybook), or if the
-	source has a syntax error that `require` would normally fail for.
+	This function will throw if the return value of `module` does not conform
+	to the [Storybook format](/storyteller/reference/story-format/#storybook),
+	or if the source has a syntax error that `require` would normally fail for.
 
 	@tag Storybook
 	@tag Module Loading

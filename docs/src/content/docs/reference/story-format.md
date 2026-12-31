@@ -183,7 +183,6 @@ For backwards compatibility, the following properties are migrated to their `pac
 
 | **Property**  | **Mapping**            |
 | ------------- | ---------------------- |
-| `fusion`      | `packages.Fusion`      |
 | `react`       | `packages.React`       |
 | `reactRoblox` | `packages.ReactRoblox` |
 | `roact`       | `packages.Roact`       |

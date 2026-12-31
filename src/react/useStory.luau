@@ -22,9 +22,8 @@ local useStories = require("@root/react/useStories")
 	local e = React.createElement
 
 	local function StoryView(props: {
-		parent: Instance,
 		storyModule: ModuleScript,
-		storybook: Storybook,
+		storybook: Storyteller.LoadedStorybook,
 		storyId: string?,
 	})
 		local ref = useRef<<Frame?>>(nil)
@@ -32,9 +31,15 @@ local useStories = require("@root/react/useStories")
 		local story = Storyteller.useStory(props.storyModule, props.storybook, props.storyId)
 
 		useEffect(function()
-			if ref.current then
-				local renderer = Storyteller.createRendererForStory(story)
-				Storyteller.render(renderer, ref.current, story)
+			local mounted
+			if story and ref.current then
+				mounted = Storyteller.mountStory(ref.current, story)
+			end
+
+			return function()
+				if mounted then
+					mounted.unmount()
+				end
 			end
 		end, { story })
 

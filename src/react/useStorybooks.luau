@@ -37,21 +37,22 @@ type UnavailableStorybook = types.UnavailableStorybook
 	})
 		local storybooks = Storyteller.useStorybooks(props.parent)
 
-		local children = {}
-		for index, storybook in storybooks do
+		local children: { [string]: React.ReactNode } = {
+			Layout = e("UIListLayout", {
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		}
+
+		for index, storybook in storybooks.available do
 			children[storybook.name] = e("TextLabel", {
 				Text = storybook.name,
 				LayoutOrder = index,
-			}),
+			})
 		end
 
 		return e("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
-		}, {
-			Layout = e("UIListLayout", {
-				SortOrder = Enum.SortOrder.LayoutOrder
-			}),
 		}, children)
 	end
 
@@ -63,8 +64,7 @@ type UnavailableStorybook = types.UnavailableStorybook
 	paired with `useStory` you can get live updates to which Stories a Storybook
 	manages.
 
-	@deprecated v1.20.0 -- Use `getLoadedStorybooks` and
-	`getUnavailableStorybooks` with `ReactCharm.useSignalState` instead.
+	@deprecated v1.20.0 -- Use `getLoadedStorybooks`, `getUnavailableStorybooks`, and `ReactCharm.useSignalState`.
 	@tag React
 	@tag Storybook
 	@within Storyteller

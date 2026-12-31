@@ -9,11 +9,7 @@ local useSignalState = ReactCharm.useSignalState
 
 --[=[
 	This hook is used for the discovery of Story modules that are not associated
-	with any Storybooks. These are known as "orphaned" or "unknown" stories
-
-	This hook should be used in conjunction with `useStorybooks` so that a list
-	of the available storybooks is determined first, otherwise all stories would
-	come back as orphans.
+	with any Storybooks. These are known as "orphaned" or "unknown" stories.
 
 	:::info
 	In the future version hooks may be migrated to a new package to remove the
@@ -31,24 +27,24 @@ local useSignalState = ReactCharm.useSignalState
 	local function OrphanList(props: {
 		parent: Instance,
 	})
-		local storybooks = Storyteller.useStorybooks(props.parent)
-		local orphanedStoryModules = Storyteller.useOrphanedStoryModules(props.parent, storybooks.available)
+		local orphanedStoryModules = Storyteller.useOrphanedStoryModules(props.parent)
 
-		local children = {}
+		local children: { [string]: React.ReactNode } = {
+			Layout = e("UIListLayout", {
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
+		}
+
 		for index, orphanedStoryModule in orphanedStoryModules do
 			children[orphanedStoryModule.Name] = e("TextLabel", {
 				Text = orphanedStoryModule.Name,
 				LayoutOrder = index,
-			}),
+			})
 		end
 
 		return e("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
-		}, {
-			Layout = e("UIListLayout", {
-				SortOrder = Enum.SortOrder.LayoutOrder
-			}),
 		}, children)
 	end
 
