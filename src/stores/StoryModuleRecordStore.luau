@@ -36,9 +36,10 @@ type RequestEntry = {
 	-- Bumped on every invalidation. A finished load only publishes when its
 	-- generation still matches, which drops stale results from superseded loads.
 	generation: number,
-	-- True while a load for this entry is executing, so a second request
-	-- arriving mid-load does not queue a duplicate.
-	isLoading: boolean,
+	-- Generation of the load currently executing for this entry, if any.
+	-- Prevents duplicate queueing mid-load without letting a superseded
+	-- yielding load clear a newer generation's state when it resumes.
+	loadingGeneration: number?,
 	-- Which queue the entry currently sits in, if any. Dedupes queueing and
 	-- lets an Interactive request upgrade a queued Background entry.
 	queuedPriority: RequestPriority?,
@@ -85,6 +86,13 @@ type LoaderEntry = {
 	connection: RBXScriptConnection,
 	destroyingConnection: RBXScriptConnection,
 	requests: { [ModuleScript]: RequestEntry },
+	--[[
+		Counts yielded loads still running on the shared loader per Story
+		module. ModuleLoader rejects a second require of a module whose load is
+		still in progress as recursive, so a fresh request while a prior
+		released load is yielded gets its own reload loader instead.
+	]]
+	yieldingLoads: { [ModuleScript]: number },
 }
 
 type RequestQueue = {
@@ -199,6 +207,13 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		return if loaderEntry then loaderEntry.requests[storyModule] else nil
 	end
 
+	local function isLoadCurrent(entry: RequestEntry, generation: number): boolean
+		if isDestroyed or entry.refCount == 0 or entry.generation ~= generation then
+			return false
+		end
+		return getRequestEntry(entry.request.storyModule, entry.request.storybook.source) == entry
+	end
+
 	local function removeRecord(storyModule: ModuleScript, storybookSource: ModuleScript)
 		setRecords(function(previous)
 			local previousForStorybook = previous[storybookSource]
@@ -224,28 +239,26 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		end
 
 		setRecords(function(previous)
-			local nextRecords = table.clone(previous)
+			local nextRecords: StoryModuleRecords? = nil
 			local clonedStorybooks: { [ModuleScript]: boolean } = {}
 
 			for entry, publication in publications do
-				local storyRequest = entry.request
-				local storybookSource = storyRequest.storybook.source
-				if
-					entry.refCount > 0
-					and entry.generation == publication.generation
-					and getRequestEntry(storyRequest.storyModule, storybookSource) == entry
-				then
-					local recordsForStorybook = nextRecords[storybookSource]
+				if isLoadCurrent(entry, publication.generation) then
+					local storyRequest = entry.request
+					local storybookSource = storyRequest.storybook.source
+					local records = nextRecords or table.clone(previous)
+					nextRecords = records
+					local recordsForStorybook = records[storybookSource]
 					if not clonedStorybooks[storybookSource] then
 						recordsForStorybook = if recordsForStorybook then table.clone(recordsForStorybook) else {}
-						nextRecords[storybookSource] = recordsForStorybook
+						records[storybookSource] = recordsForStorybook
 						clonedStorybooks[storybookSource] = true
 					end
 					recordsForStorybook[storyRequest.storyModule] = publication.record
 				end
 			end
 
-			return nextRecords
+			return nextRecords or previous
 		end)
 	end
 
@@ -316,6 +329,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				end
 			end),
 			requests = {},
+			yieldingLoads = {},
 		}
 		loaderEntries[storybookSource] = loaderEntry
 		return loaderEntry
@@ -356,6 +370,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		entry.refCount = 0
 		entry.interactiveRefCount = 0
 		entry.generation += 1
+		entry.loadingGeneration = nil
 		entry.queuedPriority = nil
 
 		if entry.reloadTimer then
@@ -396,9 +411,19 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		entry.currentConnection = entry.reloadConnection
 	end
 
-	local function createRecord(entry: RequestEntry): StoryModuleRecord
+	local function attachReloadLoader(entry: RequestEntry)
+		local loader = ModuleLoader.createModuleLoader()
+		entry.reloadLoader = loader
+		entry.reloadConnection = loader.loadedModuleChanged:Connect(function(changedModule)
+			scheduleReload(entry, changedModule)
+		end)
+	end
+
+	local function createRecord(entry: RequestEntry, generation: number): StoryModuleRecord?
 		local loaderEntry = loaderEntries[entry.request.storybook.source]
-		assert(loaderEntry, "Story module loader was cleaned up while a story module was loading")
+		if not loaderEntry then
+			return nil
+		end
 		local loader = entry.reloadLoader or loaderEntry.loader
 
 		--[[
@@ -423,10 +448,23 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		pcall(function()
 			storybook = loadStorybookModule(storybook.source, loader)
 		end)
-		local success, result = pcall(function()
+		if not isLoadCurrent(entry, generation) then
+			return nil
+		end
+
+		local success, result = pcall(function(): loadStoryModuleData.LoadedStoryModuleData<unknown>?
 			loader.require(entry.request.storyModule)
+			-- Releasing or invalidating clears the loader while the require is
+			-- yielded, so stop before loadStoryModuleData runs the module again.
+			if not isLoadCurrent(entry, generation) then
+				return nil
+			end
 			return loadStoryModuleData(entry.request.storyModule, storybook, loader, true)
 		end)
+
+		if not isLoadCurrent(entry, generation) then
+			return nil
+		end
 
 		if not success then
 			local problem = describeLoadError(loader, result)
@@ -451,6 +489,10 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				status = "Unavailable",
 				problem = problem,
 			}
+		end
+
+		if not result then
+			return nil
 		end
 
 		if loader == entry.reloadLoader then
@@ -485,14 +527,56 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				end
 
 				entry.queuedPriority = nil
-				entry.isLoading = true
 				local generation = entry.generation
-				local record = createRecord(entry)
-				entry.isLoading = false
-				publications[entry] = {
-					generation = generation,
-					record = record,
-				}
+				entry.loadingGeneration = generation
+				local storyModule = entry.request.storyModule
+				local loaderEntry = loaderEntries[entry.request.storybook.source]
+				local isSharedLoader = entry.reloadLoader == nil
+				local didFinishSynchronously = false
+				local hasYielded = false
+
+				-- Run each load in its own thread so a yielding Story module
+				-- cannot stall the queue. Non-yielding loads still finish
+				-- before task.spawn returns and batch-publish below.
+				task.spawn(function()
+					local record = createRecord(entry, generation)
+					if entry.loadingGeneration == generation then
+						entry.loadingGeneration = nil
+					end
+					if hasYielded then
+						if isSharedLoader and loaderEntry then
+							local remaining = (loaderEntry.yieldingLoads[storyModule] or 1) - 1
+							if remaining > 0 then
+								loaderEntry.yieldingLoads[storyModule] = remaining
+							else
+								loaderEntry.yieldingLoads[storyModule] = nil
+							end
+						end
+						if record and not isDestroyed then
+							publishRecords({
+								[entry] = {
+									generation = generation,
+									record = record,
+								},
+							})
+						end
+					else
+						didFinishSynchronously = true
+						if record then
+							publications[entry] = {
+								generation = generation,
+								record = record,
+							}
+						end
+					end
+				end)
+
+				if not didFinishSynchronously then
+					hasYielded = true
+					if isSharedLoader and loaderEntry then
+						loaderEntry.yieldingLoads[storyModule] = (loaderEntry.yieldingLoads[storyModule] or 0) + 1
+					end
+				end
 
 				if (os.clock() - workStarted) * 1000 >= WORK_BUDGET_MS then
 					publishRecords(publications)
@@ -556,11 +640,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			end
 		end
 
-		local loader = ModuleLoader.createModuleLoader()
-		entry.reloadLoader = loader
-		entry.reloadConnection = loader.loadedModuleChanged:Connect(function(changedModule)
-			scheduleReload(entry, changedModule)
-		end)
+		attachReloadLoader(entry)
 		queueRequest(entry, priority, true)
 	end
 
@@ -584,7 +664,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				refCount = 0,
 				interactiveRefCount = 0,
 				generation = 1,
-				isLoading = false,
+				loadingGeneration = nil,
 				queuedPriority = nil,
 				reloadLoader = nil,
 				reloadConnection = nil,
@@ -597,6 +677,9 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			entry = newEntry
 			local loaderEntry = ensureLoaderEntry(storyRequest.storybook.source)
 			loaderEntry.requests[storyRequest.storyModule] = entry
+			if loaderEntry.yieldingLoads[storyRequest.storyModule] then
+				attachReloadLoader(entry)
+			end
 			-- Source-specific signals require PluginOrOpenCloud in embedded clients.
 			entry.sourceConnection = storyRequest.storyModule.Changed:Connect(function(property)
 				if property == "Source" then
@@ -616,7 +699,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		local record = getRecord(storyRequest)
 		if hasStorybookChanged then
 			invalidateRequest(entry, priority)
-		elseif not record and not entry.isLoading then
+		elseif not record and entry.loadingGeneration ~= entry.generation then
 			queueRequest(entry, priority, false)
 		elseif entry.queuedPriority == RequestPriority.Background and priority == RequestPriority.Interactive then
 			queueRequest(entry, RequestPriority.Interactive, false)
@@ -649,6 +732,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				entry.refCount = 0
 				entry.interactiveRefCount = 0
 				entry.generation += 1
+				entry.loadingGeneration = nil
 				entry.queuedPriority = nil
 				if entry.reloadTimer then
 					task.cancel(entry.reloadTimer)
