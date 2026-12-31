@@ -1098,3 +1098,361 @@ test("reloads right away when a dependency that isn't open changes, even while t
 		expect(record.stories[1].name).toBe("Version 2")
 	end, { timeout = NOT_WAITING_TIMEOUT_SECONDS })
 end)
+
+describe("shared dependency reloads", function()
+	type SharedDep = {
+		version: number,
+	}
+
+	local function createSharedStory(parent: Instance, name: string, storybook: types.LoadedStorybook): StoryRequest
+		local storyModule = Instance.new("ModuleScript")
+		storyModule.Name = `{name}.story`
+		storyModule.Source = [[
+			local dependency = require(script.Parent.Dependency)
+			return {
+				name = "]] .. name .. [[",
+				story = function()
+					return dependency
+				end,
+			}
+		]]
+		storyModule.Parent = parent
+
+		return {
+			storyModule = storyModule,
+			storybook = storybook,
+		}
+	end
+
+	local function readStoryDependency(request: StoryRequest): SharedDep
+		local record = getRecord(request)
+		assert(record and record.status == "Loaded", `expected {request.storyModule.Name} to load`)
+		local storyFn = record.stories[1].story :: () -> SharedDep
+		return storyFn()
+	end
+
+	test("evaluates a shared dependency once across reloading stories and shares the reloaded instance", function()
+		local root = createRoot()
+		local dependencyLoadCount = Instance.new("IntValue")
+		dependencyLoadCount.Name = "DependencyLoadCount"
+		dependencyLoadCount.Parent = root
+
+		local dependency = Instance.new("ModuleScript")
+		dependency.Name = "Dependency"
+		dependency.Parent = root
+		local function setDependencyVersion(version: number)
+			dependency.Source = "script.Parent.DependencyLoadCount.Value += 1\n" .. `return \{ version = {version} \}`
+		end
+		setDependencyVersion(1)
+
+		local storybook: types.LoadedStorybook = {
+			name = "Storybook",
+			source = Instance.new("ModuleScript"),
+			storyRoots = {},
+		}
+		local first = createSharedStory(root, "First", storybook)
+		local second = createSharedStory(root, "Second", storybook)
+		local third = createSharedStory(root, "Third", storybook)
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Background, first)
+		recordStore.request(RequestPriority.Background, second)
+		recordStore.request(RequestPriority.Background, third)
+
+		local initialRef: SharedDep
+		waitFor(function()
+			local firstDep = readStoryDependency(first)
+			local secondDep = readStoryDependency(second)
+			local thirdDep = readStoryDependency(third)
+			expect(firstDep.version).toBe(1)
+			expect(secondDep).toBe(firstDep)
+			expect(thirdDep).toBe(firstDep)
+			initialRef = firstDep
+		end)
+		expect(dependencyLoadCount.Value).toBe(1)
+
+		setDependencyVersion(2)
+
+		local firstEditRef: SharedDep
+		waitFor(function()
+			local firstDep = readStoryDependency(first)
+			local secondDep = readStoryDependency(second)
+			local thirdDep = readStoryDependency(third)
+			expect(firstDep.version).toBe(2)
+			expect(secondDep.version).toBe(2)
+			expect(thirdDep.version).toBe(2)
+			expect(secondDep).toBe(firstDep)
+			expect(thirdDep).toBe(firstDep)
+			expect(firstDep).never.toBe(initialRef)
+			firstEditRef = firstDep
+		end)
+		task.wait(0.2)
+		expect(dependencyLoadCount.Value).toBe(2)
+
+		setDependencyVersion(3)
+
+		waitFor(function()
+			local firstDep = readStoryDependency(first)
+			local secondDep = readStoryDependency(second)
+			local thirdDep = readStoryDependency(third)
+			expect(firstDep.version).toBe(3)
+			expect(secondDep.version).toBe(3)
+			expect(thirdDep.version).toBe(3)
+			expect(secondDep).toBe(firstDep)
+			expect(thirdDep).toBe(firstDep)
+			expect(firstDep).never.toBe(firstEditRef)
+		end)
+		task.wait(0.2)
+		expect(dependencyLoadCount.Value).toBe(3)
+	end)
+
+	test(
+		"keeps sibling caches untouched on a single story edit, then shares one loader on a later dependency edit",
+		function()
+			local root = createRoot()
+			local dependencyLoadCount = Instance.new("IntValue")
+			dependencyLoadCount.Name = "DependencyLoadCount"
+			dependencyLoadCount.Parent = root
+
+			local siblingDependencyLoadCount = Instance.new("IntValue")
+			siblingDependencyLoadCount.Name = "SiblingDependencyLoadCount"
+			siblingDependencyLoadCount.Parent = root
+
+			local firstLoadCount = Instance.new("IntValue")
+			firstLoadCount.Name = "FirstLoadCount"
+			firstLoadCount.Parent = root
+
+			local secondLoadCount = Instance.new("IntValue")
+			secondLoadCount.Name = "SecondLoadCount"
+			secondLoadCount.Parent = root
+
+			local dependency = Instance.new("ModuleScript")
+			dependency.Name = "Dependency"
+			dependency.Parent = root
+			local function setDependencyVersion(version: number)
+				dependency.Source = "script.Parent.DependencyLoadCount.Value += 1\n"
+					.. `return \{ version = {version} \}`
+			end
+			setDependencyVersion(1)
+
+			local siblingDependency = Instance.new("ModuleScript")
+			siblingDependency.Name = "SiblingDependency"
+			siblingDependency.Source = "script.Parent.SiblingDependencyLoadCount.Value += 1\nreturn {}"
+			siblingDependency.Parent = root
+
+			local storybook: types.LoadedStorybook = {
+				name = "Storybook",
+				source = Instance.new("ModuleScript"),
+				storyRoots = {},
+			}
+
+			local firstStory = Instance.new("ModuleScript")
+			firstStory.Name = "First.story"
+			firstStory.Source = [[
+				script.Parent.FirstLoadCount.Value += 1
+				local dependency = require(script.Parent.Dependency)
+				return {
+					name = "First",
+					story = function()
+						return dependency
+					end,
+				}
+			]]
+			firstStory.Parent = root
+
+			local secondStory = Instance.new("ModuleScript")
+			secondStory.Name = "Second.story"
+			secondStory.Source = [[
+				script.Parent.SecondLoadCount.Value += 1
+				local dependency = require(script.Parent.Dependency)
+				require(script.Parent.SiblingDependency)
+				return {
+					name = "Second",
+					story = function()
+						return dependency
+					end,
+				}
+			]]
+			secondStory.Parent = root
+
+			local first: StoryRequest = {
+				storyModule = firstStory,
+				storybook = storybook,
+			}
+			local second: StoryRequest = {
+				storyModule = secondStory,
+				storybook = storybook,
+			}
+
+			recordStore = StoryModuleRecordStore.new()
+			recordStore.request(RequestPriority.Background, first)
+			recordStore.request(RequestPriority.Background, second)
+
+			local initialRef: SharedDep
+			waitFor(function()
+				local firstDep = readStoryDependency(first)
+				local secondDep = readStoryDependency(second)
+				expect(firstDep.version).toBe(1)
+				expect(secondDep).toBe(firstDep)
+				initialRef = firstDep
+			end)
+			expect(dependencyLoadCount.Value).toBe(1)
+			expect(siblingDependencyLoadCount.Value).toBe(1)
+			expect(firstLoadCount.Value).toBe(1)
+			expect(secondLoadCount.Value).toBe(1)
+
+			firstStory.Source = [[
+				script.Parent.FirstLoadCount.Value += 1
+				local dependency = require(script.Parent.Dependency)
+				return {
+					name = "First edited",
+					story = function()
+						return dependency
+					end,
+				}
+			]]
+
+			waitFor(function()
+				local record = getRecord(first)
+				assert(record and record.status == "Loaded", "expected the edited story to reload")
+				expect(record.stories[1].name).toBe("First edited")
+			end)
+			task.wait(0.2)
+			expect(firstLoadCount.Value).toBe(2)
+			expect(secondLoadCount.Value).toBe(1)
+			expect(siblingDependencyLoadCount.Value).toBe(1)
+			expect(dependencyLoadCount.Value).toBe(2)
+			expect(readStoryDependency(second)).toBe(initialRef)
+
+			setDependencyVersion(2)
+
+			waitFor(function()
+				local firstRecord = getRecord(first)
+				assert(firstRecord and firstRecord.status == "Loaded", "expected the edited story to reload")
+				expect(firstRecord.stories[1].name).toBe("First edited")
+
+				local firstDep = readStoryDependency(first)
+				local secondDep = readStoryDependency(second)
+				expect(firstDep.version).toBe(2)
+				expect(secondDep.version).toBe(2)
+				expect(secondDep).toBe(firstDep)
+			end)
+			task.wait(0.2)
+			expect(dependencyLoadCount.Value).toBe(3)
+			expect(firstLoadCount.Value).toBe(3)
+			expect(secondLoadCount.Value).toBe(2)
+		end
+	)
+
+	test("recovers all stories sharing a dependency after a syntax error is fixed", function()
+		local root = createRoot()
+		local dependencyLoadCount = Instance.new("IntValue")
+		dependencyLoadCount.Name = "DependencyLoadCount"
+		dependencyLoadCount.Parent = root
+
+		local dependency = Instance.new("ModuleScript")
+		dependency.Name = "Dependency"
+		dependency.Source = "script.Parent.DependencyLoadCount.Value += 1\nreturn { version = 1 }"
+		dependency.Parent = root
+
+		local storybook: types.LoadedStorybook = {
+			name = "Storybook",
+			source = Instance.new("ModuleScript"),
+			storyRoots = {},
+		}
+		local first = createSharedStory(root, "First", storybook)
+		local second = createSharedStory(root, "Second", storybook)
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Interactive, first)
+		recordStore.request(RequestPriority.Interactive, second)
+
+		waitFor(function()
+			expect(readStoryDependency(first).version).toBe(1)
+			expect(readStoryDependency(second).version).toBe(1)
+		end)
+		expect(dependencyLoadCount.Value).toBe(1)
+
+		dependency.Source = "return ("
+
+		waitFor(function()
+			local firstRecord = getRecord(first)
+			local secondRecord = getRecord(second)
+			assert(firstRecord and firstRecord.status == "Loaded", "expected first story to stay loaded")
+			assert(secondRecord and secondRecord.status == "Loaded", "expected second story to stay loaded")
+			expect(firstRecord.problem).toEqual(expect.any("string"))
+			expect(secondRecord.problem).toEqual(expect.any("string"))
+			expect(secondRecord.problem).never.toMatch("Requested module was required recursively")
+			expect(readStoryDependency(first).version).toBe(1)
+			expect(readStoryDependency(second).version).toBe(1)
+		end, { timeout = 5 })
+
+		dependency.Source = "script.Parent.DependencyLoadCount.Value += 1\nreturn { version = 2 }"
+
+		waitFor(function()
+			local firstRecord = getRecord(first)
+			local secondRecord = getRecord(second)
+			assert(firstRecord and firstRecord.status == "Loaded", "expected first story to recover")
+			assert(secondRecord and secondRecord.status == "Loaded", "expected second story to recover")
+			expect(firstRecord.problem).toBeUndefined()
+			expect(secondRecord.problem).toBeUndefined()
+
+			local firstDep = readStoryDependency(first)
+			local secondDep = readStoryDependency(second)
+			expect(firstDep.version).toBe(2)
+			expect(secondDep.version).toBe(2)
+			expect(secondDep).toBe(firstDep)
+		end, { timeout = 5 })
+		task.wait(0.2)
+		expect(dependencyLoadCount.Value).toBe(2)
+	end)
+
+	test("evaluates a shared dependency once across multiple stories after a typing burst", function()
+		local root = createRoot()
+		local dependencyLoadCount = Instance.new("IntValue")
+		dependencyLoadCount.Name = "DependencyLoadCount"
+		dependencyLoadCount.Parent = root
+
+		local dependency = Instance.new("ModuleScript")
+		dependency.Name = "Dependency"
+		dependency.Parent = root
+		local function setDependencyVersion(version: number)
+			dependency.Source = "script.Parent.DependencyLoadCount.Value += 1\n" .. `return \{ version = {version} \}`
+		end
+		setDependencyVersion(0)
+
+		local storybook: types.LoadedStorybook = {
+			name = "Storybook",
+			source = Instance.new("ModuleScript"),
+			storyRoots = {},
+		}
+		local first = createSharedStory(root, "First", storybook)
+		local second = createSharedStory(root, "Second", storybook)
+
+		recordStore = createTypingRecordStore()
+		recordStore.request(RequestPriority.Interactive, first)
+		recordStore.request(RequestPriority.Interactive, second)
+
+		waitFor(function()
+			expect(readStoryDependency(first).version).toBe(0)
+			expect(readStoryDependency(second).version).toBe(0)
+		end)
+		expect(dependencyLoadCount.Value).toBe(1)
+
+		for version = 1, 3 do
+			setDependencyVersion(version)
+			task.wait(TYPING_INTERVAL_SECONDS)
+		end
+
+		waitFor(function()
+			local firstDep = readStoryDependency(first)
+			local secondDep = readStoryDependency(second)
+			expect(firstDep.version).toBe(3)
+			expect(secondDep.version).toBe(3)
+			expect(secondDep).toBe(firstDep)
+		end, { timeout = 5 })
+
+		task.wait(0.5)
+		expect(dependencyLoadCount.Value).toBe(2)
+	end)
+end)
