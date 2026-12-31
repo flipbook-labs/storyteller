@@ -61,6 +61,7 @@ export type StoryProps<Controls = DefaultStoryControls> = {
 export type MountStoryOptions = {
 	controls: StoryControls?,
 	extraProps: ExtraStoryProps?,
+	onError: ((message: string) -> ())?,
 }
 
 export type MountedStory = {

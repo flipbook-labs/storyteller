@@ -471,6 +471,104 @@ test("onError is called when a story experiences an error during mount", functio
 	expect(mockOnError).toHaveBeenCalled()
 end)
 
+test("onError is called when a React story throws during render", function()
+	local mockOnError = jest.fn()
+
+	local function ThrowingReactStory(): React.ReactNode
+		error("React render error")
+	end
+
+	local story = createStory<<unknown>>({
+		story = ThrowingReactStory,
+		packages = {
+			React = React,
+			ReactRoblox = ReactRoblox,
+		},
+	})
+
+	act(function()
+		root:render(asNode(React.createElement(StoryContainer, {
+			story = story,
+			onError = mockOnError,
+		})))
+	end)
+
+	act(function()
+		task.wait()
+	end)
+
+	expect(mockOnError).toHaveBeenCalledTimes(1)
+	expect(mockOnError.mock.calls[1][1]).toMatch("React render error")
+end)
+
+test("uses the latest onError callback when updated without remounting", function()
+	local firstOnError = jest.fn()
+	local secondOnError = jest.fn()
+
+	local function ToggleableReactStory(props: {
+		controls: {
+			shouldThrow: boolean?,
+		},
+	}): React.ReactNode
+		if props.controls.shouldThrow then
+			error("Updated callback error")
+		end
+
+		return asNode(React.createElement("TextLabel", {
+			Text = "Ready",
+		}))
+	end
+
+	local story = createStory<<unknown>>({
+		story = ToggleableReactStory,
+		controls = {
+			shouldThrow = false,
+		},
+		packages = {
+			React = React,
+			ReactRoblox = ReactRoblox,
+		},
+	})
+
+	act(function()
+		root:render(asNode(React.createElement(StoryContainer, {
+			story = story,
+			controls = {
+				shouldThrow = false,
+			} :: StoryControls,
+			onError = firstOnError,
+		})))
+	end)
+
+	act(function()
+		task.wait()
+	end)
+
+	local label = container:FindFirstChildWhichIsA("TextLabel", true)
+	assert(label, "no TextLabel found")
+	expect(label.Text).toBe("Ready")
+	expect(firstOnError).never.toHaveBeenCalled()
+	expect(secondOnError).never.toHaveBeenCalled()
+
+	act(function()
+		root:render(asNode(React.createElement(StoryContainer, {
+			story = story,
+			controls = {
+				shouldThrow = true,
+			} :: StoryControls,
+			onError = secondOnError,
+		})))
+	end)
+
+	act(function()
+		task.wait()
+	end)
+
+	expect(firstOnError).never.toHaveBeenCalled()
+	expect(secondOnError).toHaveBeenCalledTimes(1)
+	expect(secondOnError.mock.calls[1][1]).toMatch("Updated callback error")
+end)
+
 describe("a story whose teardown throws", function()
 	local function createStoryWithFailingTeardown(frameName: string)
 		return createStory<<unknown>>({
