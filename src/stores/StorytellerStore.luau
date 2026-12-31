@@ -56,6 +56,10 @@ export type StorytellerStore = {
 
 local IS_SANDBOXED = ModuleLoader.isSandboxed()
 
+local function getUnavailableStorybookSource(unavailableStorybook: UnavailableStorybook): ModuleScript
+	return unavailableStorybook.storybook.source
+end
+
 local StorytellerStore = {}
 
 function StorytellerStore.new(roots: { Instance }): StorytellerStore
@@ -74,6 +78,7 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 	local pendingStorybookModules: { ModuleScript } = {}
 	local queuedStorybookModules: { [ModuleScript]: boolean } = {}
 	local activeStorybookGenerations: { [ModuleScript]: number } = {}
+	local storybookReloadGenerations: { [ModuleScript]: number } = {}
 	local nextStorybookGeneration = 0
 	local isProcessingStorybookModules = false
 	local storybookLoadGeneration = 0
@@ -215,6 +220,7 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 		if moduleGeneration == nil then
 			return
 		end
+		local reloadGeneration = storybookReloadGenerations[storybookModule]
 
 		local loader = ModuleLoader.createModuleLoader()
 
@@ -223,57 +229,93 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 			storybook = loadStorybookModule(storybookModule, loader)
 		end)
 
-		if isDestroyed or not isRunning or activeStorybookGenerations[storybookModule] ~= moduleGeneration then
+		if
+			isDestroyed
+			or not isRunning
+			or activeStorybookGenerations[storybookModule] ~= moduleGeneration
+			or storybookReloadGenerations[storybookModule] ~= reloadGeneration
+		then
 			return
 		end
 
 		if success and storybook then
+			local loadedStorybook = storybook
 			logger.info("loaded storybook", storybookModule:GetFullName())
 
-			if storybook.packages then
+			if loadedStorybook.packages then
 				-- The Storybook owns this map, so attach the exclusion to a clone.
-				local packages = table.clone(storybook.packages)
+				local packages = table.clone(loadedStorybook.packages)
 				excludeFromCharmFreeze(packages)
-				storybook.packages = packages
+				loadedStorybook.packages = packages
 			end
 
-			setLoadedStorybooks(function(prev)
-				local new = table.clone(prev)
-				local index = Sift.List.findWhere(new, function(other)
-					return other.source == storybookModule
+			Charm.batch(function()
+				setLoadedStorybooks(function(prev)
+					local new = table.clone(prev)
+					local index = Sift.List.findWhere(new, function(other)
+						return other.source == storybookModule
+					end)
+					if index then
+						new[index] = loadedStorybook
+					else
+						table.insert(new, loadedStorybook)
+					end
+
+					return new
 				end)
-				if index then
+
+				setUnavailableStorybooks(function(prev)
+					local index = Sift.List.findWhere(prev, function(other)
+						return getUnavailableStorybookSource(other) == storybookModule
+					end)
+					if not index then
+						return prev
+					end
+
+					local new = table.clone(prev)
 					table.remove(new, index)
-				end
-
-				table.insert(new, storybook)
-
-				return new
+					return new
+				end)
 			end)
 		else
 			logger.warn("failed to load storybook", storybookModule:GetFullName(), result)
 
-			setUnavailableStorybooks(function(prev)
-				local new = table.clone(prev)
-				local index = Sift.List.findWhere(new, function(other)
-					return other.storybook.source == storybookModule
+			local unavailableStorybook: UnavailableStorybook = {
+				problem = tostring(result),
+				storybook = {
+					name = storybookModule.Name,
+					source = storybookModule,
+					storyRoots = {},
+				},
+			}
+
+			Charm.batch(function()
+				setUnavailableStorybooks(function(prev)
+					local new = table.clone(prev)
+					local index = Sift.List.findWhere(new, function(other)
+						return getUnavailableStorybookSource(other) == storybookModule
+					end)
+					if index then
+						new[index] = unavailableStorybook
+					else
+						table.insert(new, unavailableStorybook)
+					end
+
+					return new
 				end)
 
-				if index then
+				setLoadedStorybooks(function(prev)
+					local index = Sift.List.findWhere(prev, function(other)
+						return other.source == storybookModule
+					end)
+					if not index then
+						return prev
+					end
+
+					local new = table.clone(prev)
 					table.remove(new, index)
-				end
-
-				local unavailableStorybook: UnavailableStorybook = {
-					problem = tostring(result),
-					storybook = {
-						name = storybookModule.Name,
-						source = storybookModule,
-						storyRoots = {},
-					},
-				}
-				table.insert(new, unavailableStorybook)
-
-				return new
+					return new
+				end)
 			end)
 		end
 	end
@@ -282,15 +324,29 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 		logger.debug("unloading storybook", storybookModule:GetFullName())
 		Charm.batch(function()
 			setLoadedStorybooks(function(prev)
-				return Sift.List.filter(prev, function(storybook)
-					return storybook.source ~= storybookModule
+				local index = Sift.List.findWhere(prev, function(storybook)
+					return storybook.source == storybookModule
 				end)
+				if not index then
+					return prev
+				end
+
+				local new = table.clone(prev)
+				table.remove(new, index)
+				return new
 			end)
 
 			setUnavailableStorybooks(function(prev)
-				return Sift.List.filter(prev, function(unavailableStorybook)
-					return unavailableStorybook.storybook.source ~= storybookModule
+				local index = Sift.List.findWhere(prev, function(unavailableStorybook)
+					return getUnavailableStorybookSource(unavailableStorybook) == storybookModule
 				end)
+				if not index then
+					return prev
+				end
+
+				local new = table.clone(prev)
+				table.remove(new, index)
+				return new
 			end)
 		end)
 	end
@@ -338,7 +394,7 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 
 	local function reloadStorybook(storybookModule: ModuleScript)
 		logger.debug("reloading storybook", storybookModule:GetFullName())
-		unloadStorybook(storybookModule)
+		storybookReloadGenerations[storybookModule] = (storybookReloadGenerations[storybookModule] or 0) + 1
 		queueStorybookModule(storybookModule)
 	end
 
@@ -356,6 +412,7 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 		table.clear(pendingStorybookModules)
 		table.clear(queuedStorybookModules)
 		table.clear(activeStorybookGenerations)
+		table.clear(storybookReloadGenerations)
 
 		logger.info("stopped")
 
@@ -418,6 +475,7 @@ function StorytellerStore.new(roots: { Instance }): StorytellerStore
 			return function()
 				if activeStorybookGenerations[storybookModule] == moduleGeneration then
 					activeStorybookGenerations[storybookModule] = nil
+					storybookReloadGenerations[storybookModule] = nil
 				end
 				queuedStorybookModules[storybookModule] = nil
 				unloadStorybook(storybookModule)
