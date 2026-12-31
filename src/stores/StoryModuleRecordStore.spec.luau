@@ -1098,3 +1098,407 @@ test("reloads right away when a dependency that isn't open changes, even while t
 		expect(record.stories[1].name).toBe("Version 2")
 	end, { timeout = NOT_WAITING_TIMEOUT_SECONDS })
 end)
+
+describe("yielding story modules", function()
+	local function createYieldingStory(root: Folder, storybook: types.LoadedStorybook, name: string, storyName: string)
+		local started = Instance.new("IntValue")
+		started.Name = `{name}Started`
+		started.Parent = root
+
+		local finished = Instance.new("IntValue")
+		finished.Name = `{name}Finished`
+		finished.Parent = root
+
+		local gate = Instance.new("BindableEvent")
+		gate.Name = `{name}Gate`
+		gate.Parent = root
+
+		local storyModule = Instance.new("ModuleScript")
+		storyModule.Name = `{name}.story`
+		storyModule.Source = `script.Parent.{started.Name}.Value += 1\n`
+			.. `script.Parent.{gate.Name}.Event:Wait()\n`
+			.. `script.Parent.{finished.Name}.Value += 1\n`
+			.. `return \{ name = "{storyName}", story = function() end \}`
+		storyModule.Parent = root
+
+		local request: StoryRequest = {
+			storyModule = storyModule,
+			storybook = storybook,
+		}
+
+		return {
+			request = request,
+			started = started,
+			finished = finished,
+			gate = gate,
+		}
+	end
+
+	test("loads an interactive request in the same Storybook while another story module is yielding", function()
+		local root = createRoot()
+		local fast = createRequest("Fast")
+		fast.storyModule.Parent = root
+		local slow = createYieldingStory(root, fast.storybook, "Slow", "Slow")
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Background, slow.request)
+
+		waitFor(function()
+			expect(slow.started.Value).toBe(1)
+		end)
+
+		recordStore.request(RequestPriority.Interactive, fast)
+
+		waitFor(function()
+			local record = getRecord(fast)
+			assert(record and record.status == "Loaded", "expected the interactive story to load while Slow is yielded")
+			expect(record.stories[1].name).toBe("Fast")
+		end)
+		expect(getRecord(slow.request)).toBeUndefined()
+
+		slow.gate:Fire()
+
+		waitFor(function()
+			local record = getRecord(slow.request)
+			assert(record and record.status == "Loaded", "expected the yielding story to publish after resuming")
+			expect(record.stories[1].name).toBe("Slow")
+		end)
+	end)
+
+	test("loads a background request queued behind a yielding story module", function()
+		local root = createRoot()
+		local queued = createRequest("Queued")
+		queued.storyModule.Parent = root
+		local slow = createYieldingStory(root, queued.storybook, "Slow", "Slow")
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Background, slow.request)
+		recordStore.request(RequestPriority.Background, queued)
+
+		waitFor(function()
+			local record = getRecord(queued)
+			assert(record and record.status == "Loaded", "expected the queued background story to load")
+			expect(record.stories[1].name).toBe("Queued")
+		end)
+		expect(slow.started.Value).toBe(1)
+		expect(getRecord(slow.request)).toBeUndefined()
+
+		slow.gate:Fire()
+
+		waitFor(function()
+			local record = getRecord(slow.request)
+			assert(record and record.status == "Loaded", "expected the yielding story to publish after resuming")
+			expect(record.stories[1].name).toBe("Slow")
+		end)
+	end)
+
+	test("drops the result when a yielding story module is released before it resumes", function()
+		local root = createRoot()
+		local sentinel = createRequest("Sentinel")
+		sentinel.storyModule.Parent = root
+		local slow = createYieldingStory(root, sentinel.storybook, "Slow", "Slow")
+
+		recordStore = StoryModuleRecordStore.new()
+		local releaseSlow = recordStore.request(RequestPriority.Background, slow.request)
+
+		waitFor(function()
+			expect(slow.started.Value).toBe(1)
+		end)
+
+		releaseSlow()
+		slow.gate:Fire()
+
+		waitFor(function()
+			expect(slow.finished.Value).toBe(1)
+		end)
+
+		recordStore.request(RequestPriority.Interactive, sentinel)
+		waitFor(function()
+			local record = getRecord(sentinel)
+			assert(record and record.status == "Loaded", "expected the store to keep servicing requests")
+			expect(record.stories[1].name).toBe("Sentinel")
+		end)
+		expect(getRecord(slow.request)).toBeUndefined()
+	end)
+
+	test("drops a superseded yielding reload without clobbering the newer loader", function()
+		local root = createRoot()
+		local dependency = Instance.new("ModuleScript")
+		dependency.Name = "Dependency"
+		dependency.Source = "return 1"
+		dependency.Parent = root
+
+		local slow = createYieldingStory(root, createRequest("Host").storybook, "Superseded", "Stale")
+		slow.request.storyModule.Source = `return \{ name = "Initial", story = function() end \}`
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Interactive, slow.request)
+
+		waitFor(function()
+			local record = getRecord(slow.request)
+			assert(record and record.status == "Loaded", "expected the initial version to load")
+			expect(record.stories[1].name).toBe("Initial")
+		end)
+
+		slow.request.storyModule.Source = `script.Parent.{slow.started.Name}.Value += 1\n`
+			.. `script.Parent.{slow.gate.Name}.Event:Wait()\n`
+			.. `script.Parent.{slow.finished.Name}.Value += 1\n`
+			.. `return \{ name = "Stale", story = function() end \}`
+
+		waitFor(function()
+			expect(slow.started.Value).toBe(1)
+		end)
+
+		slow.request.storyModule.Source = [[
+			local version = require(script.Parent.Dependency)
+			return { name = "Current " .. version, story = function() end }
+		]]
+
+		waitFor(function()
+			local record = getRecord(slow.request)
+			assert(record and record.status == "Loaded", "expected the superseding edit to load")
+			expect(record.stories[1].name).toBe("Current 1")
+		end)
+
+		slow.gate:Fire()
+		waitFor(function()
+			expect(slow.finished.Value).toBe(1)
+		end)
+
+		local currentRecord = getRecord(slow.request)
+		assert(currentRecord and currentRecord.status == "Loaded", "expected the superseding record to stay loaded")
+		expect(currentRecord.stories[1].name).toBe("Current 1")
+
+		-- Editing the dependency verifies the stale reload did not overwrite
+		-- `currentLoader` when it resumed.
+		dependency.Source = "return 2"
+		waitFor(function()
+			local record = getRecord(slow.request)
+			assert(record and record.status == "Loaded", "expected the dependency edit to reload the current version")
+			expect(record.stories[1].name).toBe("Current 2")
+		end)
+	end)
+
+	test("re-requests a released yielding story cleanly while a sibling keeps the Storybook loader alive", function()
+		local root = createRoot()
+		local sibling = createRequest("Sibling")
+		sibling.storyModule.Parent = root
+
+		local shouldWait = Instance.new("BoolValue")
+		shouldWait.Name = "ShouldWait"
+		shouldWait.Value = true
+		shouldWait.Parent = root
+
+		local started = Instance.new("IntValue")
+		started.Name = "Started"
+		started.Parent = root
+
+		local finished = Instance.new("IntValue")
+		finished.Name = "Finished"
+		finished.Parent = root
+
+		local gate = Instance.new("BindableEvent")
+		gate.Name = "Gate"
+		gate.Parent = root
+
+		local storyModule = Instance.new("ModuleScript")
+		storyModule.Name = "ReRequested.story"
+		storyModule.Source = [[
+			if script.Parent.ShouldWait.Value then
+				script.Parent.Started.Value += 1
+				script.Parent.Gate.Event:Wait()
+				script.Parent.Finished.Value += 1
+				return { name = "Stale", story = function() end }
+			end
+			return { name = "Fresh", story = function() end }
+		]]
+		storyModule.Parent = root
+
+		local slowRequest: StoryRequest = {
+			storyModule = storyModule,
+			storybook = sibling.storybook,
+		}
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Background, sibling)
+		local releaseSlow = recordStore.request(RequestPriority.Background, slowRequest)
+
+		waitFor(function()
+			expect(getRecord(sibling)).toBeDefined()
+			expect(started.Value).toBe(1)
+		end)
+
+		releaseSlow()
+		shouldWait.Value = false
+		recordStore.request(RequestPriority.Interactive, slowRequest)
+
+		waitFor(function()
+			local record = getRecord(slowRequest)
+			assert(record and record.status == "Loaded", "expected the re-requested story to load")
+			expect(record.stories[1].name).toBe("Fresh")
+		end)
+
+		gate:Fire()
+		waitFor(function()
+			expect(finished.Value).toBe(1)
+		end)
+
+		local record = getRecord(slowRequest)
+		assert(record and record.status == "Loaded", "expected the fresh record to remain loaded")
+		expect(record.stories[1].name).toBe("Fresh")
+	end)
+
+	test(
+		"uses a fresh loader when a released yielding story finishes before its replacement leaves the queue",
+		function()
+			local root = createRoot()
+			local sibling = createRequest("Sibling")
+			sibling.storyModule.Parent = root
+
+			local shouldWait = Instance.new("BoolValue")
+			shouldWait.Name = "ShouldWait"
+			shouldWait.Value = true
+			shouldWait.Parent = root
+
+			local started = Instance.new("IntValue")
+			started.Name = "Started"
+			started.Parent = root
+
+			local finished = Instance.new("IntValue")
+			finished.Name = "Finished"
+			finished.Parent = root
+
+			local gate = Instance.new("BindableEvent")
+			gate.Name = "Gate"
+			gate.Parent = root
+
+			local storyModule = Instance.new("ModuleScript")
+			storyModule.Name = "QueuedReplacement.story"
+			storyModule.Source = [[
+			if script.Parent.ShouldWait.Value then
+				script.Parent.Started.Value += 1
+				script.Parent.Gate.Event:Wait()
+				script.Parent.Finished.Value += 1
+				return { name = "Stale", story = function() end }
+			end
+			return { name = "Fresh", story = function() end }
+		]]
+			storyModule.Parent = root
+
+			local slowRequest: StoryRequest = {
+				storyModule = storyModule,
+				storybook = sibling.storybook,
+			}
+
+			recordStore = StoryModuleRecordStore.new()
+			recordStore.request(RequestPriority.Background, sibling)
+			local releaseSlow = recordStore.request(RequestPriority.Background, slowRequest)
+
+			waitFor(function()
+				expect(getRecord(sibling)).toBeDefined()
+				expect(started.Value).toBe(1)
+			end)
+
+			releaseSlow()
+			shouldWait.Value = false
+			recordStore.request(RequestPriority.Interactive, slowRequest)
+			-- Resume the released attempt before task.defer drains the replacement
+			-- from the queue so it finishes caching "Stale" on the shared loader first.
+			gate:Fire()
+
+			waitFor(function()
+				expect(finished.Value).toBe(1)
+				local record = getRecord(slowRequest)
+				assert(record and record.status == "Loaded", "expected the replacement request to load")
+				expect(record.stories[1].name).toBe("Fresh")
+			end)
+		end
+	)
+
+	test("loads two sibling stories that require the same yielding dependency", function()
+		local root = createRoot()
+		local started = Instance.new("IntValue")
+		started.Name = "SharedDepStarted"
+		started.Parent = root
+
+		local gate = Instance.new("BindableEvent")
+		gate.Name = "SharedDepGate"
+		gate.Parent = root
+
+		local dependency = Instance.new("ModuleScript")
+		dependency.Name = "YieldingDependency"
+		dependency.Source = [[
+			script.Parent.SharedDepStarted.Value += 1
+			script.Parent.SharedDepGate.Event:Wait()
+			return "Ready"
+		]]
+		dependency.Parent = root
+
+		local first = createRequest("First")
+		first.storyModule.Source = [[
+			local label = require(script.Parent.YieldingDependency)
+			return { name = "First " .. label, story = function() end }
+		]]
+		first.storyModule.Parent = root
+
+		local second = createRequest("Second")
+		second.storyModule.Source = [[
+			local label = require(script.Parent.YieldingDependency)
+			return { name = "Second " .. label, story = function() end }
+		]]
+		second.storyModule.Parent = root
+		second.storybook = first.storybook
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Background, first)
+		recordStore.request(RequestPriority.Background, second)
+
+		waitFor(function()
+			expect(started.Value).toBe(2)
+		end)
+
+		gate:Fire()
+
+		waitFor(function()
+			local firstRecord = getRecord(first)
+			local secondRecord = getRecord(second)
+			assert(firstRecord and firstRecord.status == "Loaded", "expected the first story to load")
+			assert(secondRecord and secondRecord.status == "Loaded", "expected the second story to load")
+			expect(firstRecord.stories[1].name).toBe("First Ready")
+			expect(secondRecord.stories[1].name).toBe("Second Ready")
+		end)
+
+		dependency.Source = 'return "Updated"'
+
+		waitFor(function()
+			local firstRecord = getRecord(first)
+			local secondRecord = getRecord(second)
+			assert(firstRecord and firstRecord.status == "Loaded", "expected the first story to reload")
+			assert(secondRecord and secondRecord.status == "Loaded", "expected the second story to reload")
+			expect(firstRecord.stories[1].name).toBe("First Updated")
+			expect(secondRecord.stories[1].name).toBe("Second Updated")
+		end)
+	end)
+
+	test("drops the result when the store is destroyed while a story module is yielding", function()
+		local root = createRoot()
+		local slow = createYieldingStory(root, createRequest("Host").storybook, "Destroyed", "Destroyed")
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Background, slow.request)
+
+		waitFor(function()
+			expect(slow.started.Value).toBe(1)
+		end)
+
+		recordStore.destroy()
+		slow.gate:Fire()
+
+		waitFor(function()
+			expect(slow.finished.Value).toBe(1)
+		end)
+
+		local recordKey = next(recordStore.getRecords())
+		expect(recordKey).toBeUndefined()
+	end)
+end)
