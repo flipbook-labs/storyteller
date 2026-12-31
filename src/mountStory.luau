@@ -21,8 +21,11 @@ type MountedStory = types.MountedStory
 	After discovering, validating, and loading Story modules, mounting a Story
 	renders it into a container and returns a `MountedStory` handle for updating
 	and unmounting it. Pass initial `controls` and `extraProps` in `options` so
-	the first frame renders with them directly. Each call to `update` supplies
-	the next `controls` and `extraProps`.
+	the first frame renders with them directly. Pass `onError` in `options` to
+	receive errors caught asynchronously by a renderer, such as React
+	render-phase errors inside the story's root. Synchronous errors from
+	`mountStory` and `update` still throw normally. Each call to `update`
+	supplies the next `controls` and `extraProps`.
 
 	**Usage:**
 
@@ -66,7 +69,10 @@ type MountedStory = types.MountedStory
 	@within Storyteller
 ]=]
 local function mountStory<T>(container: Instance, story: LoadedStory<T>, options: MountStoryOptions?): MountedStory
-	local renderer = createRendererForStory(story)
+	local onError = if options then options.onError else nil
+	local renderer: StoryRenderer<T> = if onError
+		then createRendererForStory(story, onError)
+		else createRendererForStory(story)
 
 	local prevProps: StoryProps?
 

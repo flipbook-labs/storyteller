@@ -30,9 +30,17 @@ local function StoryContainer(props: {
 }): React.ReactNode
 	local ref = useRef<<Frame?>>(nil)
 	local mounted = useRef<<MountedStory?>>(nil)
+	local onErrorRef = useRef<<((message: string) -> ())?>>(props.onError)
+	onErrorRef.current = props.onError
 	local prevStory = usePrevious(props.story)
 	local prevExtraProps = usePrevious(props.extraProps)
 	local prevControls = usePrevious(props.controls)
+
+	local handleError = useCallback(function(message: string)
+		if onErrorRef.current then
+			onErrorRef.current(message)
+		end
+	end, {})
 
 	local mount = useCallback(
 		function()
@@ -50,6 +58,7 @@ local function StoryContainer(props: {
 				mounted.current = mountStory(container, props.story, {
 					controls = props.controls,
 					extraProps = props.extraProps,
+					onError = handleError,
 				})
 			end, function(err: unknown)
 				errMessage = debug.traceback(tostring(err), 2)
@@ -64,6 +73,7 @@ local function StoryContainer(props: {
 			props.controls,
 			props.extraProps,
 			props.onError,
+			handleError,
 		} :: { unknown }
 	)
 

@@ -476,3 +476,50 @@ test("unmount catches throwing teardown, logs a warning, and still clears the co
 	expect(warnings[1].args[1]).toBe("failed to unmount story")
 	expect(tostring(warnings[1].args[2])).toMatch("teardown failed")
 end)
+
+test("forwards onError from options to createRendererForStory", function()
+	local onError = function(_message: string) end
+
+	mockCreateRendererForStory.mockReturnValue({
+		mount = function() end,
+	})
+
+	mountStory<<TextLabel>>(container, story, {
+		onError = onError,
+	})
+
+	expect(mockCreateRendererForStory).toHaveBeenCalledWith(story, onError)
+end)
+
+test("lets synchronous mount and update errors throw even when onError is provided", function()
+	local mockOnError = jest.fn()
+
+	mockCreateRendererForStory.mockReturnValue({
+		mount = function()
+			error("sync mount failure")
+		end,
+	})
+
+	expect(function()
+		mountStory<<TextLabel>>(container, story, {
+			onError = mockOnError,
+		})
+	end).toThrow("sync mount failure")
+	expect(mockOnError).never.toHaveBeenCalled()
+
+	mockCreateRendererForStory.mockReturnValue({
+		mount = function() end,
+		update = function()
+			error("sync update failure")
+		end,
+	})
+
+	local mounted = mountStory<<TextLabel>>(container, story, {
+		onError = mockOnError,
+	})
+
+	expect(function()
+		mounted.update()
+	end).toThrow("sync update failure")
+	expect(mockOnError).never.toHaveBeenCalled()
+end)

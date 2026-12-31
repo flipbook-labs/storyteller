@@ -86,6 +86,15 @@ test("selects the React renderer when React and ReactRoblox are provided", funct
 	expect(mockCreateReactRenderer).toHaveBeenCalledWith(packages)
 end)
 
+test("forwards onError to the React renderer", function()
+	local packages = { React = {}, ReactRoblox = {} }
+	local onError = function(_message: string) end
+	local renderer = createRendererForStory(createStoryWithPackages(packages), onError)
+
+	expect(renderer).toBe(REACT_RENDERER)
+	expect(mockCreateReactRenderer).toHaveBeenCalledWith(packages, onError)
+end)
+
 test("falls back to the Manual renderer when React is provided without ReactRoblox", function()
 	local renderer = createRendererForStory(createStoryWithPackages({ React = {} }))
 
