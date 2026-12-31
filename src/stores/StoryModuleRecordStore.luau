@@ -87,12 +87,12 @@ type LoaderEntry = {
 	destroyingConnection: RBXScriptConnection,
 	requests: { [ModuleScript]: RequestEntry },
 	--[[
-		Counts yielded loads still running on the shared loader per Story
-		module. ModuleLoader rejects a second require of a module whose load is
-		still in progress as recursive, so a fresh request while a prior
-		released load is yielded gets its own reload loader instead.
+		Counts yielded loads still running on the shared loader. ModuleLoader
+		rejects a second require of any module whose load is still in progress
+		as recursive, so another Story starting while the shared loader has a
+		yielded load in flight gets its own reload loader instead.
 	]]
-	yieldingLoads: { [ModuleScript]: number },
+	activeYieldingLoads: number,
 }
 
 type RequestQueue = {
@@ -329,7 +329,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				end
 			end),
 			requests = {},
-			yieldingLoads = {},
+			activeYieldingLoads = 0,
 		}
 		loaderEntries[storybookSource] = loaderEntry
 		return loaderEntry
@@ -529,8 +529,10 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				entry.queuedPriority = nil
 				local generation = entry.generation
 				entry.loadingGeneration = generation
-				local storyModule = entry.request.storyModule
 				local loaderEntry = loaderEntries[entry.request.storybook.source]
+				if entry.reloadLoader == nil and loaderEntry and loaderEntry.activeYieldingLoads > 0 then
+					attachReloadLoader(entry)
+				end
 				local isSharedLoader = entry.reloadLoader == nil
 				local didFinishSynchronously = false
 				local hasYielded = false
@@ -545,12 +547,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 					end
 					if hasYielded then
 						if isSharedLoader and loaderEntry then
-							local remaining = (loaderEntry.yieldingLoads[storyModule] or 1) - 1
-							if remaining > 0 then
-								loaderEntry.yieldingLoads[storyModule] = remaining
-							else
-								loaderEntry.yieldingLoads[storyModule] = nil
-							end
+							loaderEntry.activeYieldingLoads = math.max(0, loaderEntry.activeYieldingLoads - 1)
 						end
 						if record and not isDestroyed then
 							publishRecords({
@@ -574,7 +571,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				if not didFinishSynchronously then
 					hasYielded = true
 					if isSharedLoader and loaderEntry then
-						loaderEntry.yieldingLoads[storyModule] = (loaderEntry.yieldingLoads[storyModule] or 0) + 1
+						loaderEntry.activeYieldingLoads += 1
 					end
 				end
 
@@ -677,9 +674,6 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			entry = newEntry
 			local loaderEntry = ensureLoaderEntry(storyRequest.storybook.source)
 			loaderEntry.requests[storyRequest.storyModule] = entry
-			if loaderEntry.yieldingLoads[storyRequest.storyModule] then
-				attachReloadLoader(entry)
-			end
 			-- Source-specific signals require PluginOrOpenCloud in embedded clients.
 			entry.sourceConnection = storyRequest.storyModule.Changed:Connect(function(property)
 				if property == "Source" then

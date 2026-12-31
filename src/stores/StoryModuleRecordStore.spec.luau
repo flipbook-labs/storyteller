@@ -1348,6 +1348,71 @@ describe("yielding story modules", function()
 		expect(record.stories[1].name).toBe("Fresh")
 	end)
 
+	test("loads two sibling stories that require the same yielding dependency", function()
+		local root = createRoot()
+		local started = Instance.new("IntValue")
+		started.Name = "SharedDepStarted"
+		started.Parent = root
+
+		local gate = Instance.new("BindableEvent")
+		gate.Name = "SharedDepGate"
+		gate.Parent = root
+
+		local dependency = Instance.new("ModuleScript")
+		dependency.Name = "YieldingDependency"
+		dependency.Source = [[
+			script.Parent.SharedDepStarted.Value += 1
+			script.Parent.SharedDepGate.Event:Wait()
+			return "Ready"
+		]]
+		dependency.Parent = root
+
+		local first = createRequest("First")
+		first.storyModule.Source = [[
+			local label = require(script.Parent.YieldingDependency)
+			return { name = "First " .. label, story = function() end }
+		]]
+		first.storyModule.Parent = root
+
+		local second = createRequest("Second")
+		second.storyModule.Source = [[
+			local label = require(script.Parent.YieldingDependency)
+			return { name = "Second " .. label, story = function() end }
+		]]
+		second.storyModule.Parent = root
+		second.storybook = first.storybook
+
+		recordStore = StoryModuleRecordStore.new()
+		recordStore.request(RequestPriority.Background, first)
+		recordStore.request(RequestPriority.Background, second)
+
+		waitFor(function()
+			expect(started.Value).toBe(2)
+		end)
+
+		gate:Fire()
+
+		waitFor(function()
+			local firstRecord = getRecord(first)
+			local secondRecord = getRecord(second)
+			assert(firstRecord and firstRecord.status == "Loaded", "expected the first story to load")
+			assert(secondRecord and secondRecord.status == "Loaded", "expected the second story to load")
+			expect(firstRecord.stories[1].name).toBe("First Ready")
+			expect(secondRecord.stories[1].name).toBe("Second Ready")
+		end)
+
+		dependency.Source = 'return "Updated"'
+
+		waitFor(function()
+			local firstRecord = getRecord(first)
+			local secondRecord = getRecord(second)
+			assert(firstRecord and firstRecord.status == "Loaded", "expected the first story to reload")
+			assert(secondRecord and secondRecord.status == "Loaded", "expected the second story to reload")
+			expect(firstRecord.stories[1].name).toBe("First Updated")
+			expect(secondRecord.stories[1].name).toBe("Second Updated")
+		end)
+	end)
+
 	test("drops the result when the store is destroyed while a story module is yielding", function()
 		local root = createRoot()
 		local slow = createYieldingStory(root, createRequest("Host").storybook, "Destroyed", "Destroyed")
