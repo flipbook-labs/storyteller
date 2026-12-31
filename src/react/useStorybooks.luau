@@ -37,12 +37,7 @@ type UnavailableStorybook = types.UnavailableStorybook
 	})
 		local storybooks = Storyteller.useStorybooks(props.parent)
 
-		local children: { [string]: React.ReactNode } = {
-			Layout = e("UIListLayout", {
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		}
-
+		local children = {}
 		for index, storybook in storybooks.available do
 			children[storybook.name] = e("TextLabel", {
 				Text = storybook.name,
@@ -53,6 +48,10 @@ type UnavailableStorybook = types.UnavailableStorybook
 		return e("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
+		}, {
+			Layout = e("UIListLayout", {
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
 		}, children)
 	end
 

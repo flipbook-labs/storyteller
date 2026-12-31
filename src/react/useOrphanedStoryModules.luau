@@ -29,12 +29,7 @@ local useSignalState = ReactCharm.useSignalState
 	})
 		local orphanedStoryModules = Storyteller.useOrphanedStoryModules(props.parent)
 
-		local children: { [string]: React.ReactNode } = {
-			Layout = e("UIListLayout", {
-				SortOrder = Enum.SortOrder.LayoutOrder,
-			}),
-		}
-
+		local children = {}
 		for index, orphanedStoryModule in orphanedStoryModules do
 			children[orphanedStoryModule.Name] = e("TextLabel", {
 				Text = orphanedStoryModule.Name,
@@ -45,6 +40,10 @@ local useSignalState = ReactCharm.useSignalState
 		return e("Frame", {
 			Size = UDim2.fromScale(1, 1),
 			BackgroundTransparency = 1,
+		}, {
+			Layout = e("UIListLayout", {
+				SortOrder = Enum.SortOrder.LayoutOrder,
+			}),
 		}, children)
 	end
 
