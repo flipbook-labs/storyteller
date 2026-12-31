@@ -985,3 +985,343 @@ describe("multiple roots", function()
 		rootB:Destroy()
 	end)
 end)
+
+describe("reloading Storybooks", function()
+	test("keeps the previous Storybook loaded while an edit reloads", function()
+		local root = new("Folder")
+		local storybookModule = new("ModuleScript", {
+			Name = "Example.storybook",
+			Source = [[
+				return {
+					name = "Before",
+					storyRoots = { script.Parent },
+				}
+			]],
+			Parent = root,
+		}) :: ModuleScript
+		new("ModuleScript", {
+			Name = "Example.story",
+			Source = "return { story = function() end }",
+			Parent = root,
+		})
+
+		store = StorytellerStore.new({ root })
+		store.start()
+
+		waitFor(function()
+			local loaded = store.getLoadedStorybooks()
+			expect(#loaded).toBe(1)
+			expect(loaded[1].name).toBe("Before")
+			expect(store.getOrphanedStoryModules()).toEqual({})
+		end)
+
+		local observedLoadedCounts: { number } = {}
+		local observedOrphanCounts: { number } = {}
+		local sawUpdated = false
+		local disposeEffect = Charm.effect(function()
+			local loaded = store.getLoadedStorybooks()
+			local orphans = store.getOrphanedStoryModules()
+			table.insert(observedLoadedCounts, #loaded)
+			table.insert(observedOrphanCounts, #orphans)
+			if #loaded == 1 and loaded[1].name == "After" then
+				sawUpdated = true
+			end
+		end)
+
+		local unavailableNotifications = 0
+		local isListeningUnavailable = false
+		local disposeUnavailableListener = Charm.listen(store.getUnavailableStorybooks, function()
+			if isListeningUnavailable then
+				unavailableNotifications += 1
+			end
+		end)
+		isListeningUnavailable = true
+
+		storybookModule.Source = [[
+			return {
+				name = "After",
+				storyRoots = { script.Parent },
+			}
+		]]
+
+		waitFor(function()
+			local loaded = store.getLoadedStorybooks()
+			expect(#loaded).toBe(1)
+			expect(loaded[1].name).toBe("After")
+		end, { timeout = 3 })
+
+		disposeEffect()
+		disposeUnavailableListener()
+
+		expect(sawUpdated).toBe(true)
+		for _, count in observedLoadedCounts do
+			expect(count).toBe(1)
+		end
+		for _, count in observedOrphanCounts do
+			expect(count).toBe(0)
+		end
+		expect(unavailableNotifications).toBe(0)
+
+		root:Destroy()
+	end)
+
+	test("moves a Storybook atomically between loaded and unavailable when a reload fails and recovers", function()
+		local root = new("Folder")
+		local storybookModule = new("ModuleScript", {
+			Name = "Flaky.storybook",
+			Source = [[
+				return {
+					name = "Working",
+					storyRoots = {},
+				}
+			]],
+			Parent = root,
+		}) :: ModuleScript
+
+		store = StorytellerStore.new({ root })
+		store.start()
+
+		waitFor(function()
+			local loaded = store.getLoadedStorybooks()
+			expect(#loaded).toBe(1)
+			expect(loaded[1].name).toBe("Working")
+			expect(#store.getUnavailableStorybooks()).toBe(0)
+		end)
+
+		local observedStates: { string } = {}
+		local disposeEffect = Charm.effect(function()
+			local isLoaded = false
+			for _, storybook in store.getLoadedStorybooks() do
+				if storybook.source == storybookModule then
+					isLoaded = true
+					break
+				end
+			end
+
+			local isUnavailable = false
+			for _, unavailable in store.getUnavailableStorybooks() do
+				if unavailable.storybook.source == storybookModule then
+					isUnavailable = true
+					break
+				end
+			end
+
+			if isLoaded and isUnavailable then
+				table.insert(observedStates, "both")
+			elseif isLoaded then
+				table.insert(observedStates, "loaded")
+			elseif isUnavailable then
+				table.insert(observedStates, "unavailable")
+			else
+				table.insert(observedStates, "neither")
+			end
+		end)
+
+		local loadedNotifications = 0
+		local isCountingLoaded = false
+		local disposeLoadedListener = Charm.listen(store.getLoadedStorybooks, function()
+			if isCountingLoaded then
+				loadedNotifications += 1
+			end
+		end)
+
+		storybookModule.Source = 'error("broken")'
+
+		waitFor(function()
+			expect(#store.getLoadedStorybooks()).toBe(0)
+			local unavailable = store.getUnavailableStorybooks()
+			expect(#unavailable).toBe(1)
+			expect(unavailable[1].storybook.source).toBe(storybookModule)
+			expect(unavailable[1].problem).toMatch("broken")
+		end, { timeout = 3 })
+
+		isCountingLoaded = true
+		storybookModule.Source = 'error("still broken")'
+
+		waitFor(function()
+			local unavailable = store.getUnavailableStorybooks()
+			expect(#unavailable).toBe(1)
+			expect(unavailable[1].problem).toMatch("still broken")
+		end, { timeout = 3 })
+		expect(loadedNotifications).toBe(0)
+		isCountingLoaded = false
+
+		storybookModule.Source = [[
+			return {
+				name = "Recovered",
+				storyRoots = {},
+			}
+		]]
+
+		waitFor(function()
+			local loaded = store.getLoadedStorybooks()
+			expect(#loaded).toBe(1)
+			expect(loaded[1].name).toBe("Recovered")
+			expect(#store.getUnavailableStorybooks()).toBe(0)
+		end, { timeout = 3 })
+
+		disposeEffect()
+		disposeLoadedListener()
+
+		expect(observedStates).toEqual({
+			"loaded",
+			"unavailable",
+			"unavailable",
+			"loaded",
+		})
+
+		root:Destroy()
+	end)
+
+	test("evaluates a requested Story once when its Storybook is edited", function()
+		local root = new("Folder")
+		local loadCount = Instance.new("IntValue")
+		loadCount.Name = "LoadCount"
+		loadCount.Parent = root
+
+		local storybookModule = new("ModuleScript", {
+			Name = "Example.storybook",
+			Source = [[
+				return {
+					name = "Before",
+					storyRoots = { script.Parent },
+				}
+			]],
+			Parent = root,
+		}) :: ModuleScript
+
+		local storyModule = new("ModuleScript", {
+			Name = "Example.story",
+			Source = [[
+				script.Parent.LoadCount.Value += 1
+				return {
+					name = "Example",
+					story = function() end,
+				}
+			]],
+			Parent = root,
+		}) :: ModuleScript
+
+		store = StorytellerStore.new({ root })
+		store.start()
+
+		local initialStorybook: types.LoadedStorybook
+		waitFor(function()
+			local loaded = store.getLoadedStorybooks()
+			expect(#loaded).toBe(1)
+			expect(loaded[1].name).toBe("Before")
+			initialStorybook = loaded[1]
+		end)
+
+		local initialRequest: StoryRequest = {
+			storyModule = storyModule,
+			storybook = initialStorybook,
+		}
+		local releaseInitial = store.requestStoryModule(RequestPriority.Interactive, initialRequest)
+
+		waitFor(function()
+			local record = store.getStoryModuleRecord(initialRequest)
+			assert(record and record.status == "Loaded", "expected the requested Story to load")
+			expect(record.stories[1].storybook.name).toBe("Before")
+			expect(loadCount.Value).toBe(1)
+		end)
+
+		storybookModule.Source = [[
+			return {
+				name = "After",
+				storyRoots = { script.Parent },
+			}
+		]]
+
+		local reloadedStorybook: types.LoadedStorybook
+		waitFor(function()
+			local loaded = store.getLoadedStorybooks()
+			expect(#loaded).toBe(1)
+			expect(loaded[1].name).toBe("After")
+			reloadedStorybook = loaded[1]
+		end, { timeout = 3 })
+
+		local reloadedRequest: StoryRequest = {
+			storyModule = storyModule,
+			storybook = reloadedStorybook,
+		}
+		local releaseReloaded = store.requestStoryModule(RequestPriority.Interactive, reloadedRequest)
+
+		waitFor(function()
+			local record = store.getStoryModuleRecord(reloadedRequest)
+			assert(record and record.status == "Loaded", "expected the Story to reload with the edited Storybook")
+			expect(record.stories[1].storybook.name).toBe("After")
+		end, { timeout = 3 })
+
+		-- Give any duplicate reload triggered by the second request time to run.
+		task.wait(0.2)
+		expect(loadCount.Value).toBe(2)
+
+		releaseReloaded()
+		releaseInitial()
+		root:Destroy()
+	end)
+
+	test("reloads with the latest edit when a Storybook changes while a load is in flight", function()
+		local root = new("Folder")
+		local storybookModule = new("ModuleScript", {
+			Name = "Slow.storybook",
+			Source = [[
+				return {
+					name = "Initial",
+					storyRoots = {},
+				}
+			]],
+			Parent = root,
+		}) :: ModuleScript
+
+		store = StorytellerStore.new({ root })
+		store.start()
+
+		waitFor(function()
+			local loaded = store.getLoadedStorybooks()
+			expect(#loaded).toBe(1)
+			expect(loaded[1].name).toBe("Initial")
+		end)
+
+		local observedNames: { string } = {}
+		local disposeListener = Charm.listen(store.getLoadedStorybooks, function(loaded)
+			if #loaded == 1 then
+				table.insert(observedNames, loaded[1].name)
+			else
+				table.insert(observedNames, "")
+			end
+		end)
+
+		-- The first edit starts immediately and yields longer than the 500 ms
+		-- debounce window so the second edit's trailing reload fires mid-load.
+		storybookModule.Source = [[
+			task.wait(0.65)
+			return {
+				name = "Stale",
+				storyRoots = {},
+			}
+		]]
+		task.wait(0.05)
+		storybookModule.Source = [[
+			return {
+				name = "Final",
+				storyRoots = {},
+			}
+		]]
+
+		waitFor(function()
+			local loaded = store.getLoadedStorybooks()
+			expect(#loaded).toBe(1)
+			expect(loaded[1].name).toBe("Final")
+		end, { timeout = 3 })
+
+		disposeListener()
+
+		expect(table.find(observedNames, "Final")).toBeDefined()
+		expect(table.find(observedNames, "Stale")).toBeNil()
+		expect(table.find(observedNames, "")).toBeNil()
+
+		root:Destroy()
+	end)
+end)
