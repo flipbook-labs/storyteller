@@ -85,6 +85,17 @@ type LoaderEntry = {
 	connection: RBXScriptConnection,
 	destroyingConnection: RBXScriptConnection,
 	requests: { [ModuleScript]: RequestEntry },
+	--[[
+		Story modules ever requested through this loader. ModuleLoader keeps
+		watching a released Story module while siblings keep the loader alive,
+		so tracking them here stops edits to released Stories from reloading
+		siblings as shared dependencies.
+	]]
+	knownStoryModules: { [ModuleScript]: boolean },
+	-- Story modules whose cached exports in `loader` are out of date.
+	-- ModuleLoader cannot evict a single module, so re-requesting one of these
+	-- starts with a fresh reload loader instead of reading `loader`'s cache.
+	staleStoryModules: { [ModuleScript]: boolean },
 }
 
 type RequestQueue = {
@@ -292,6 +303,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			connection = loader.loadedModuleChanged:Connect(function(changedModule)
 				local changedEntry = loaderEntry.requests[changedModule]
 				if changedEntry then
+					loaderEntry.staleStoryModules[changedModule] = true
 					if not changedEntry.currentLoader then
 						scheduleReload(changedEntry, changedModule)
 					end
@@ -300,6 +312,14 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 					return
 				end
 
+				if loaderEntry.knownStoryModules[changedModule] then
+					loaderEntry.staleStoryModules[changedModule] = true
+					return
+				end
+
+				for storyModule in loaderEntry.knownStoryModules do
+					loaderEntry.staleStoryModules[storyModule] = true
+				end
 				for _, entry in loaderEntry.requests do
 					if not entry.currentLoader then
 						scheduleReload(entry, changedModule)
@@ -316,6 +336,8 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				end
 			end),
 			requests = {},
+			knownStoryModules = {},
+			staleStoryModules = {},
 		}
 		loaderEntries[storybookSource] = loaderEntry
 		return loaderEntry
@@ -347,6 +369,8 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			loaderEntry.destroyingConnection:Disconnect()
 			loaderEntry.loader.clear()
 			table.clear(loaderEntry.requests)
+			table.clear(loaderEntry.knownStoryModules)
+			table.clear(loaderEntry.staleStoryModules)
 			loaderEntries[storybookSource] = nil
 		end
 	end
@@ -540,6 +564,11 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			return
 		end
 
+		local loaderEntry = loaderEntries[entry.request.storybook.source]
+		if loaderEntry then
+			loaderEntry.staleStoryModules[entry.request.storyModule] = true
+		end
+
 		-- This reload picks up any edit a pending timer is waiting on, so the
 		-- timer would only load the module a second time.
 		if entry.reloadTimer then
@@ -572,6 +601,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		local existingEntry = getRequestEntry(storyRequest.storyModule, storyRequest.storybook.source)
 		local entry: RequestEntry
 		local hasStorybookChanged = false
+		local hasStaleCache = false
 		if existingEntry then
 			entry = existingEntry
 			if entry.request.storybook ~= storyRequest.storybook then
@@ -597,9 +627,12 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			entry = newEntry
 			local loaderEntry = ensureLoaderEntry(storyRequest.storybook.source)
 			loaderEntry.requests[storyRequest.storyModule] = entry
+			loaderEntry.knownStoryModules[storyRequest.storyModule] = true
+			hasStaleCache = loaderEntry.staleStoryModules[storyRequest.storyModule] == true
 			-- Source-specific signals require PluginOrOpenCloud in embedded clients.
 			entry.sourceConnection = storyRequest.storyModule.Changed:Connect(function(property)
 				if property == "Source" then
+					loaderEntry.staleStoryModules[storyRequest.storyModule] = true
 					scheduleReload(entry, storyRequest.storyModule)
 				end
 			end)
@@ -614,7 +647,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		end
 
 		local record = getRecord(storyRequest)
-		if hasStorybookChanged then
+		if hasStorybookChanged or hasStaleCache then
 			invalidateRequest(entry, priority)
 		elseif not record and not entry.isLoading then
 			queueRequest(entry, priority, false)
@@ -668,6 +701,8 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			loaderEntry.destroyingConnection:Disconnect()
 			loaderEntry.loader.clear()
 			table.clear(loaderEntry.requests)
+			table.clear(loaderEntry.knownStoryModules)
+			table.clear(loaderEntry.staleStoryModules)
 		end
 		table.clear(loaderEntries)
 
