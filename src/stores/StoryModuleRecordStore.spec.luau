@@ -1348,6 +1348,73 @@ describe("yielding story modules", function()
 		expect(record.stories[1].name).toBe("Fresh")
 	end)
 
+	test(
+		"uses a fresh loader when a released yielding story finishes before its replacement leaves the queue",
+		function()
+			local root = createRoot()
+			local sibling = createRequest("Sibling")
+			sibling.storyModule.Parent = root
+
+			local shouldWait = Instance.new("BoolValue")
+			shouldWait.Name = "ShouldWait"
+			shouldWait.Value = true
+			shouldWait.Parent = root
+
+			local started = Instance.new("IntValue")
+			started.Name = "Started"
+			started.Parent = root
+
+			local finished = Instance.new("IntValue")
+			finished.Name = "Finished"
+			finished.Parent = root
+
+			local gate = Instance.new("BindableEvent")
+			gate.Name = "Gate"
+			gate.Parent = root
+
+			local storyModule = Instance.new("ModuleScript")
+			storyModule.Name = "QueuedReplacement.story"
+			storyModule.Source = [[
+			if script.Parent.ShouldWait.Value then
+				script.Parent.Started.Value += 1
+				script.Parent.Gate.Event:Wait()
+				script.Parent.Finished.Value += 1
+				return { name = "Stale", story = function() end }
+			end
+			return { name = "Fresh", story = function() end }
+		]]
+			storyModule.Parent = root
+
+			local slowRequest: StoryRequest = {
+				storyModule = storyModule,
+				storybook = sibling.storybook,
+			}
+
+			recordStore = StoryModuleRecordStore.new()
+			recordStore.request(RequestPriority.Background, sibling)
+			local releaseSlow = recordStore.request(RequestPriority.Background, slowRequest)
+
+			waitFor(function()
+				expect(getRecord(sibling)).toBeDefined()
+				expect(started.Value).toBe(1)
+			end)
+
+			releaseSlow()
+			shouldWait.Value = false
+			recordStore.request(RequestPriority.Interactive, slowRequest)
+			-- Resume the released attempt before task.defer drains the replacement
+			-- from the queue so it finishes caching "Stale" on the shared loader first.
+			gate:Fire()
+
+			waitFor(function()
+				expect(finished.Value).toBe(1)
+				local record = getRecord(slowRequest)
+				assert(record and record.status == "Loaded", "expected the replacement request to load")
+				expect(record.stories[1].name).toBe("Fresh")
+			end)
+		end
+	)
+
 	test("loads two sibling stories that require the same yielding dependency", function()
 		local root = createRoot()
 		local started = Instance.new("IntValue")

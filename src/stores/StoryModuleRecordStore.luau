@@ -674,6 +674,9 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			entry = newEntry
 			local loaderEntry = ensureLoaderEntry(storyRequest.storybook.source)
 			loaderEntry.requests[storyRequest.storyModule] = entry
+			if loaderEntry.activeYieldingLoads > 0 then
+				attachReloadLoader(entry)
+			end
 			-- Source-specific signals require PluginOrOpenCloud in embedded clients.
 			entry.sourceConnection = storyRequest.storyModule.Changed:Connect(function(property)
 				if property == "Source" then
