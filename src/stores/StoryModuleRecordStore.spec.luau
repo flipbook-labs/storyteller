@@ -440,6 +440,241 @@ test("does not reload sibling stories when one story source changes", function()
 	expect(secondLoadCount.Value).toBe(1)
 end)
 
+test("loads current source and does not reload sibling stories when a released story is edited", function()
+	local root = createRoot()
+	local firstLoadCount = Instance.new("IntValue")
+	firstLoadCount.Name = "FirstLoadCount"
+	firstLoadCount.Parent = root
+	local secondLoadCount = Instance.new("IntValue")
+	secondLoadCount.Name = "SecondLoadCount"
+	secondLoadCount.Parent = root
+
+	local first = createRequest("First")
+	first.storyModule.Source = [[
+		script.Parent.FirstLoadCount.Value += 1
+		return { name = "First", story = function() end }
+	]]
+	first.storyModule.Parent = root
+
+	local second = createRequest("Second")
+	second.storyModule.Source = [[
+		script.Parent.SecondLoadCount.Value += 1
+		return { name = "Second v1", story = function() end }
+	]]
+	second.storyModule.Parent = root
+	second.storybook = first.storybook
+
+	recordStore = StoryModuleRecordStore.new()
+	recordStore.request(RequestPriority.Background, first)
+	local releaseSecond = recordStore.request(RequestPriority.Background, second)
+
+	waitFor(function()
+		local record = getRecord(second)
+		assert(record and record.status == "Loaded", "expected the second story to load")
+		expect(record.stories[1].name).toBe("Second v1")
+		expect(firstLoadCount.Value).toBe(1)
+		expect(secondLoadCount.Value).toBe(1)
+	end)
+
+	releaseSecond()
+	expect(getRecord(second)).toBeUndefined()
+
+	second.storyModule.Source = [[
+		script.Parent.SecondLoadCount.Value += 1
+		return { name = "Second v2", story = function() end }
+	]]
+
+	-- Give ModuleLoader's loadedModuleChanged signal time to settle so an
+	-- accidental sibling reload would show up in the count.
+	task.wait(0.2)
+	expect(firstLoadCount.Value).toBe(1)
+	expect(secondLoadCount.Value).toBe(1)
+
+	recordStore.request(RequestPriority.Background, second)
+
+	waitFor(function()
+		local record = getRecord(second)
+		assert(record and record.status == "Loaded", "expected the re-requested story to load its current source")
+		expect(record.stories[1].name).toBe("Second v2")
+		expect(secondLoadCount.Value).toBe(2)
+	end)
+	expect(firstLoadCount.Value).toBe(1)
+end)
+
+test("loads current source when a story is edited, released, and requested again", function()
+	local root = createRoot()
+	local firstLoadCount = Instance.new("IntValue")
+	firstLoadCount.Name = "FirstLoadCount"
+	firstLoadCount.Parent = root
+	local secondLoadCount = Instance.new("IntValue")
+	secondLoadCount.Name = "SecondLoadCount"
+	secondLoadCount.Parent = root
+
+	local first = createRequest("First")
+	first.storyModule.Source = [[
+		script.Parent.FirstLoadCount.Value += 1
+		return { name = "First", story = function() end }
+	]]
+	first.storyModule.Parent = root
+
+	local second = createRequest("Second")
+	second.storyModule.Source = [[
+		script.Parent.SecondLoadCount.Value += 1
+		return { name = "Second v1", story = function() end }
+	]]
+	second.storyModule.Parent = root
+	second.storybook = first.storybook
+
+	recordStore = StoryModuleRecordStore.new()
+	recordStore.request(RequestPriority.Background, first)
+	local releaseSecond = recordStore.request(RequestPriority.Background, second)
+
+	waitFor(function()
+		local record = getRecord(second)
+		assert(record and record.status == "Loaded", "expected the second story to load")
+		expect(record.stories[1].name).toBe("Second v1")
+		expect(firstLoadCount.Value).toBe(1)
+		expect(secondLoadCount.Value).toBe(1)
+	end)
+
+	second.storyModule.Source = [[
+		script.Parent.SecondLoadCount.Value += 1
+		return { name = "Second v2", story = function() end }
+	]]
+
+	waitFor(function()
+		local record = getRecord(second)
+		assert(record and record.status == "Loaded", "expected the edited story to reload")
+		expect(record.stories[1].name).toBe("Second v2")
+		expect(secondLoadCount.Value).toBe(2)
+	end)
+
+	releaseSecond()
+	expect(getRecord(second)).toBeUndefined()
+
+	local releaseSecondAgain = recordStore.request(RequestPriority.Background, second)
+
+	waitFor(function()
+		local record = getRecord(second)
+		assert(record and record.status == "Loaded", "expected the re-requested story to keep its updated source")
+		expect(record.stories[1].name).toBe("Second v2")
+		expect(secondLoadCount.Value).toBe(3)
+	end)
+
+	-- Release and request one more time without editing to confirm the shared
+	-- loader's stale cache is not reused on a later request.
+	releaseSecondAgain()
+	recordStore.request(RequestPriority.Background, second)
+
+	waitFor(function()
+		local record = getRecord(second)
+		assert(record and record.status == "Loaded", "expected the story to still load its updated source")
+		expect(record.stories[1].name).toBe("Second v2")
+		expect(secondLoadCount.Value).toBe(4)
+	end)
+	expect(firstLoadCount.Value).toBe(1)
+end)
+
+test("reloads sibling stories when a shared dependency changes", function()
+	local root = createRoot()
+	local dependency = Instance.new("ModuleScript")
+	dependency.Name = "Dependency"
+	dependency.Source = "return 1"
+	dependency.Parent = root
+
+	local first = createRequest("First")
+	first.storyModule.Source = [[
+		local version = require(script.Parent.Dependency)
+		return { name = "First " .. version, story = function() end }
+	]]
+	first.storyModule.Parent = root
+
+	local second = createRequest("Second")
+	second.storyModule.Source = [[
+		local version = require(script.Parent.Dependency)
+		return { name = "Second " .. version, story = function() end }
+	]]
+	second.storyModule.Parent = root
+	second.storybook = first.storybook
+
+	recordStore = StoryModuleRecordStore.new()
+	recordStore.request(RequestPriority.Background, first)
+	recordStore.request(RequestPriority.Background, second)
+
+	waitFor(function()
+		local firstRecord = getRecord(first)
+		local secondRecord = getRecord(second)
+		assert(firstRecord and firstRecord.status == "Loaded", "expected the first story to load")
+		assert(secondRecord and secondRecord.status == "Loaded", "expected the second story to load")
+		expect(firstRecord.stories[1].name).toBe("First 1")
+		expect(secondRecord.stories[1].name).toBe("Second 1")
+	end)
+
+	dependency.Source = "return 2"
+
+	waitFor(function()
+		local firstRecord = getRecord(first)
+		local secondRecord = getRecord(second)
+		assert(firstRecord and firstRecord.status == "Loaded", "expected the first story to reload")
+		assert(secondRecord and secondRecord.status == "Loaded", "expected the second story to reload")
+		expect(firstRecord.stories[1].name).toBe("First 2")
+		expect(secondRecord.stories[1].name).toBe("Second 2")
+	end)
+end)
+
+test("loads current shared dependency when a released story is requested again", function()
+	local root = createRoot()
+	local dependency = Instance.new("ModuleScript")
+	dependency.Name = "Dependency"
+	dependency.Source = "return 1"
+	dependency.Parent = root
+
+	local first = createRequest("First")
+	first.storyModule.Source = [[
+		local version = require(script.Parent.Dependency)
+		return { name = "First " .. version, story = function() end }
+	]]
+	first.storyModule.Parent = root
+
+	local second = createRequest("Second")
+	second.storyModule.Source = [[
+		local version = require(script.Parent.Dependency)
+		return { name = "Second " .. version, story = function() end }
+	]]
+	second.storyModule.Parent = root
+	second.storybook = first.storybook
+
+	recordStore = StoryModuleRecordStore.new()
+	recordStore.request(RequestPriority.Background, first)
+	local releaseSecond = recordStore.request(RequestPriority.Background, second)
+
+	waitFor(function()
+		local firstRecord = getRecord(first)
+		local secondRecord = getRecord(second)
+		assert(firstRecord and firstRecord.status == "Loaded", "expected the first story to load")
+		assert(secondRecord and secondRecord.status == "Loaded", "expected the second story to load")
+		expect(firstRecord.stories[1].name).toBe("First 1")
+		expect(secondRecord.stories[1].name).toBe("Second 1")
+	end)
+
+	releaseSecond()
+	dependency.Source = "return 2"
+
+	waitFor(function()
+		local firstRecord = getRecord(first)
+		assert(firstRecord and firstRecord.status == "Loaded", "expected the active sibling story to reload")
+		expect(firstRecord.stories[1].name).toBe("First 2")
+	end)
+
+	recordStore.request(RequestPriority.Background, second)
+
+	waitFor(function()
+		local secondRecord = getRecord(second)
+		assert(secondRecord and secondRecord.status == "Loaded", "expected the re-requested story to reload")
+		expect(secondRecord.stories[1].name).toBe("Second 2")
+	end)
+end)
+
 test("drops the record once every request is released", function()
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("Disposable")
