@@ -10,6 +10,7 @@ local types = require("@root/types")
 local beforeEach = JestGlobals.beforeEach
 local describe = JestGlobals.describe
 local expect = JestGlobals.expect
+local jest = JestGlobals.jest
 local test = JestGlobals.test
 
 local act = ReactRoblox.act
@@ -432,4 +433,278 @@ test("updating a pre-created element story does not error", function()
 	local label = container:FindFirstChildWhichIsA("TextLabel")
 	assert(label, "no TextLabel found")
 	expect(label.Text).toBe("Hello, World")
+end)
+
+describe("error boundary", function()
+	test("catches render errors and forwards them to onError", function()
+		local mockOnError = jest.fn()
+
+		local function ThrowingStory(): React.ReactNode
+			error("Boom during render")
+		end
+
+		local story = createReactStory(ThrowingStory)
+		local lifecycle = mountStory(container, story, {
+			onError = mockOnError,
+		})
+
+		act(function()
+			task.wait()
+		end)
+
+		expect(mockOnError).toHaveBeenCalledTimes(1)
+		expect(mockOnError.mock.calls[1][1]).toMatch("Boom during render")
+		expect(#container:GetChildren()).toBe(0)
+
+		lifecycle.unmount()
+	end)
+
+	test("catches render errors thrown inside mapStory", function()
+		local mockOnError = jest.fn()
+		local story = createReactStory(ButtonStory)
+
+		story.storybook.mapStory = function(_element)
+			return function(_props): unknown
+				error("MapStory render failed")
+			end
+		end
+
+		local lifecycle = mountStory(container, story, {
+			onError = mockOnError,
+		})
+
+		act(function()
+			task.wait()
+		end)
+
+		expect(mockOnError).toHaveBeenCalledTimes(1)
+		expect(mockOnError.mock.calls[1][1]).toMatch("MapStory render failed")
+		expect(#container:GetChildren()).toBe(0)
+
+		lifecycle.unmount()
+	end)
+
+	test("catches render errors on update and recovers when controls change", function()
+		local mockOnError = jest.fn()
+
+		local function ToggleableThrowingStory(props: {
+			controls: {
+				shouldThrow: boolean?,
+			},
+		}): React.ReactNode
+			if props.controls.shouldThrow then
+				error("Failed on update")
+			end
+
+			return (React.createElement("TextLabel", {
+				Text = "Healthy",
+			}) :: unknown) :: React.ReactNode
+		end
+
+		local story = createReactStory(ToggleableThrowingStory)
+		story.controls = {
+			shouldThrow = false,
+		} :: StoryControlsSchema
+
+		local lifecycle = mountStory(container, story, {
+			onError = mockOnError,
+		})
+
+		act(function()
+			task.wait()
+		end)
+
+		local label = container:FindFirstChildWhichIsA("TextLabel")
+		assert(label, "no TextLabel found")
+		expect(label.Text).toBe("Healthy")
+		expect(mockOnError).never.toHaveBeenCalled()
+
+		local failingControls: StoryControls = {
+			shouldThrow = true,
+		}
+		lifecycle.update(failingControls)
+
+		act(function()
+			task.wait()
+		end)
+
+		expect(mockOnError).toHaveBeenCalledTimes(1)
+		expect(mockOnError.mock.calls[1][1]).toMatch("Failed on update")
+		expect(#container:GetChildren()).toBe(0)
+
+		local recoveredControls: StoryControls = {
+			shouldThrow = false,
+		}
+		lifecycle.update(recoveredControls)
+
+		act(function()
+			task.wait()
+		end)
+
+		local recoveredLabel = container:FindFirstChildWhichIsA("TextLabel")
+		assert(recoveredLabel, "recovered TextLabel not found")
+		expect(recoveredLabel.Text).toBe("Healthy")
+		expect(mockOnError).toHaveBeenCalledTimes(1)
+
+		lifecycle.unmount()
+	end)
+
+	test("recovers from an initial render error when controls update", function()
+		local mockOnError = jest.fn()
+
+		local function ToggleableThrowingStory(props: {
+			controls: {
+				shouldThrow: boolean?,
+			},
+		}): React.ReactNode
+			if props.controls.shouldThrow then
+				error("Failed on mount")
+			end
+
+			return (React.createElement("TextLabel", {
+				Text = "Recovered",
+			}) :: unknown) :: React.ReactNode
+		end
+
+		local story = createReactStory(ToggleableThrowingStory)
+		story.controls = {
+			shouldThrow = true,
+		} :: StoryControlsSchema
+
+		local lifecycle = mountStory(container, story, {
+			onError = mockOnError,
+		})
+
+		act(function()
+			task.wait()
+		end)
+
+		expect(mockOnError).toHaveBeenCalledTimes(1)
+		expect(mockOnError.mock.calls[1][1]).toMatch("Failed on mount")
+		expect(#container:GetChildren()).toBe(0)
+
+		local recoveredControls: StoryControls = {
+			shouldThrow = false,
+		}
+		lifecycle.update(recoveredControls)
+
+		act(function()
+			task.wait()
+		end)
+
+		local recoveredLabel = container:FindFirstChildWhichIsA("TextLabel")
+		assert(recoveredLabel, "recovered TextLabel not found")
+		expect(recoveredLabel.Text).toBe("Recovered")
+		expect(mockOnError).toHaveBeenCalledTimes(1)
+
+		lifecycle.unmount()
+	end)
+
+	test("preserves component state and instance identity across healthy updates", function()
+		local mockOnError = jest.fn()
+		local mountCount = 0
+		local unmountCount = 0
+		local setCount: ((value: number) -> ())?
+
+		local function StatefulStory(props: {
+			controls: {
+				label: string?,
+			},
+		}): React.ReactNode
+			local count, updateCount = React.useState(0)
+			setCount = updateCount
+
+			React.useEffect(function()
+				mountCount += 1
+				return function()
+					unmountCount += 1
+				end
+			end, {})
+
+			return (
+				React.createElement("TextLabel", {
+					Text = `{count}:{props.controls.label}`,
+				}) :: unknown
+			) :: React.ReactNode
+		end
+
+		local story = createReactStory(StatefulStory)
+		story.controls = {
+			label = "First",
+		} :: StoryControlsSchema
+
+		local lifecycle = mountStory(container, story, {
+			onError = mockOnError,
+		})
+
+		act(function()
+			task.wait()
+		end)
+
+		local initialLabel = container:FindFirstChildWhichIsA("TextLabel")
+		assert(initialLabel, "no TextLabel found")
+		expect(initialLabel.Text).toBe("0:First")
+		expect(mountCount).toBe(1)
+		expect(unmountCount).toBe(0)
+
+		assert(setCount, "setCount was not assigned")
+		act(function()
+			setCount(42)
+		end)
+
+		expect(initialLabel.Text).toBe("42:First")
+
+		local nextControls: StoryControls = {
+			label = "Second",
+		}
+		lifecycle.update(nextControls)
+
+		act(function()
+			task.wait()
+		end)
+
+		local updatedLabel = container:FindFirstChildWhichIsA("TextLabel")
+		assert(updatedLabel, "no TextLabel found after update")
+		expect(updatedLabel).toBe(initialLabel)
+		expect(updatedLabel.Text).toBe("42:Second")
+		expect(mountCount).toBe(1)
+		expect(unmountCount).toBe(0)
+		expect(mockOnError).never.toHaveBeenCalled()
+
+		lifecycle.unmount()
+
+		act(function()
+			task.wait()
+		end)
+
+		expect(unmountCount).toBe(1)
+	end)
+
+	test("renders without an error boundary when React.Component is absent", function()
+		local mockOnError = jest.fn()
+		local story = createStory<<unknown>>({
+			story = ButtonStory,
+			packages = {
+				React = {
+					createElement = React.createElement,
+				},
+				ReactRoblox = ReactRoblox,
+			},
+		})
+
+		local lifecycle = mountStory<<unknown>>(container, story, {
+			onError = mockOnError,
+		})
+
+		act(function()
+			task.wait()
+		end)
+
+		local button = container:FindFirstChildWhichIsA("TextButton")
+		assert(button, "no TextButton found")
+		expect(button.Text).toBe("Enabled")
+		expect(mockOnError).never.toHaveBeenCalled()
+
+		lifecycle.unmount()
+	end)
 end)

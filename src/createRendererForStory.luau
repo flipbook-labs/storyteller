@@ -22,7 +22,7 @@ type StoryRenderer<T> = types.StoryRenderer<T>
 	@tag Story
 	@within Storyteller
 ]]
-local function createRendererForStory<T>(story: LoadedStory<T>): StoryRenderer<T>
+local function createRendererForStory<T>(story: LoadedStory<T>, onError: ((message: string) -> ())?): StoryRenderer<T>
 	local packages = if story.packages then story.packages else story.storybook.packages
 	local renderer: unknown
 
@@ -30,7 +30,9 @@ local function createRendererForStory<T>(story: LoadedStory<T>): StoryRenderer<T
 		if packages.Roact then
 			renderer = createRoactRenderer(packages :: createRoactRenderer.Packages)
 		elseif packages.React and packages.ReactRoblox then
-			renderer = createReactRenderer(packages :: createReactRenderer.Packages)
+			renderer = if onError
+				then createReactRenderer(packages :: createReactRenderer.Packages, onError)
+				else createReactRenderer(packages :: createReactRenderer.Packages)
 		elseif packages.Fusion then
 			renderer = createFusionRenderer(packages :: createFusionRenderer.Packages)
 		elseif packages.Vide then
