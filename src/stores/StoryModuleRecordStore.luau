@@ -66,16 +66,19 @@ type RequestEntry = {
 		loaded the dependency while it still worked, so it's the one that
 		sees the fix and starts the next reload.
 
-		Both are nil until the first reload succeeds. Until then, the shared
-		Storybook loader watches the entry's modules.
+		Both are nil until a per-entry reload succeeds, and reset to nil when a
+		later load succeeds through a shared Storybook loader.
 	]]
 	currentLoader: ModuleLoader.ModuleLoader?,
 	currentConnection: RBXScriptConnection?,
+	-- The shared loader that loaded the version of the Story on screen now.
+	-- Nil until a load through a shared loader succeeds, or after a per-entry
+	-- reload succeeds.
+	currentSharedLoader: SharedLoader?,
 	--[[
-		Started by a change to a module open in Studio's script editor, either
-		the Story module or one of its dependencies. When it runs out after
-		RELOAD_QUIET_PERIOD_SECONDS, it invalidates the entry, which queues a
-		reload. Each new change restarts it.
+		Started by a change to a Story module open in Studio's script editor.
+		When it runs out after RELOAD_QUIET_PERIOD_SECONDS, it invalidates the
+		entry, which queues a reload. Each new change restarts it.
 	]]
 	reloadTimer: thread?,
 	-- Watches the Story module's own Source for direct edits.
@@ -84,12 +87,30 @@ type RequestEntry = {
 	destroyingConnection: RBXScriptConnection?,
 }
 
--- One shared ModuleLoader per Storybook source. Story modules loaded through
--- the same Storybook share dependency caches, and a change to a shared
--- dependency invalidates every dependent entry.
-type LoaderEntry = {
+type SharedLoader = {
 	loader: ModuleLoader.ModuleLoader,
 	connection: RBXScriptConnection,
+	-- How many RequestEntries last loaded successfully through this loader.
+	-- While nonzero, a rotated-out loader stays alive so it can still report
+	-- fixes to modules that failed before the replacement loader registered them.
+	refCount: number,
+}
+
+-- One shared loader lifecycle per Storybook source. Story modules loaded
+-- through the same Storybook share dependency caches, and a change to a shared
+-- dependency rotates to a fresh shared loader for every entry.
+type LoaderEntry = {
+	sharedLoader: SharedLoader,
+	-- True until a load uses `sharedLoader`, so multiple change signals for
+	-- the same edit reuse the fresh loader instead of rotating again.
+	isSharedLoaderFresh: boolean,
+	-- Rotated-out shared loaders still referenced by entries that have not yet
+	-- succeeded on a newer loader.
+	retiredSharedLoaders: { [SharedLoader]: boolean },
+	-- Started by a change to a shared dependency open in Studio's script
+	-- editor. Restarts on each edit and rotates the shared loader once typing
+	-- stops.
+	sharedReloadTimer: thread?,
 	destroyingConnection: RBXScriptConnection,
 	requests: { [ModuleScript]: RequestEntry },
 	--[[
@@ -185,6 +206,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 	local processPendingRequests: () -> ()
 	local queueRequest: (entry: RequestEntry, priority: RequestPriority, invalidate: boolean) -> ()
 	local invalidateRequest: (entry: RequestEntry, priority: RequestPriority) -> ()
+	local invalidateSharedLoader: (storybookSource: ModuleScript, loaderEntry: LoaderEntry) -> ()
 	local cleanupRequestEntry: (entry: RequestEntry) -> ()
 
 	local function reloadPriority(entry: RequestEntry): RequestPriority
@@ -204,6 +226,26 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		entry.reloadTimer = task.delay(RELOAD_QUIET_PERIOD_SECONDS, function()
 			entry.reloadTimer = nil
 			invalidateRequest(entry, reloadPriority(entry))
+		end)
+	end
+
+	local function scheduleSharedReload(
+		storybookSource: ModuleScript,
+		loaderEntry: LoaderEntry,
+		changedModule: Instance
+	)
+		if not isOpen(changedModule) then
+			invalidateSharedLoader(storybookSource, loaderEntry)
+			return
+		end
+
+		if loaderEntry.sharedReloadTimer then
+			task.cancel(loaderEntry.sharedReloadTimer)
+		end
+
+		loaderEntry.sharedReloadTimer = task.delay(RELOAD_QUIET_PERIOD_SECONDS, function()
+			loaderEntry.sharedReloadTimer = nil
+			invalidateSharedLoader(storybookSource, loaderEntry)
 		end)
 	end
 
@@ -297,52 +339,108 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		return nil
 	end
 
+	local function handleSharedLoaderModuleChanged(
+		storybookSource: ModuleScript,
+		loaderEntry: LoaderEntry,
+		changedModule: ModuleScript
+	)
+		if isDestroyed or loaderEntries[storybookSource] ~= loaderEntry then
+			return
+		end
+
+		local changedEntry = loaderEntry.requests[changedModule]
+		if changedEntry then
+			loaderEntry.staleStoryModules[changedModule] = true
+			if not changedEntry.currentLoader and not changedEntry.reloadLoader then
+				scheduleReload(changedEntry, changedModule)
+			end
+			-- Story source changes have a dedicated connection. Only shared
+			-- dependency changes should invalidate sibling stories.
+			return
+		end
+
+		if loaderEntry.knownStoryModules[changedModule] then
+			loaderEntry.staleStoryModules[changedModule] = true
+			return
+		end
+
+		scheduleSharedReload(storybookSource, loaderEntry, changedModule)
+	end
+
+	local function destroySharedLoader(sharedLoader: SharedLoader)
+		sharedLoader.connection:Disconnect()
+		sharedLoader.loader.clear()
+	end
+
+	local function createSharedLoader(storybookSource: ModuleScript): SharedLoader
+		local loader = ModuleLoader.createModuleLoader()
+		local sharedLoader: SharedLoader
+		sharedLoader = {
+			loader = loader,
+			connection = loader.loadedModuleChanged:Connect(function(changedModule)
+				local loaderEntry = loaderEntries[storybookSource]
+				if
+					not loaderEntry
+					or (loaderEntry.sharedLoader ~= sharedLoader and not loaderEntry.retiredSharedLoaders[sharedLoader])
+				then
+					return
+				end
+				handleSharedLoaderModuleChanged(storybookSource, loaderEntry, changedModule)
+			end),
+			refCount = 0,
+		}
+		return sharedLoader
+	end
+
+	local function rotateSharedLoader(storybookSource: ModuleScript, loaderEntry: LoaderEntry)
+		local previous = loaderEntry.sharedLoader
+		if previous.refCount > 0 then
+			loaderEntry.retiredSharedLoaders[previous] = true
+		else
+			destroySharedLoader(previous)
+		end
+
+		loaderEntry.sharedLoader = createSharedLoader(storybookSource)
+		loaderEntry.isSharedLoaderFresh = true
+		table.clear(loaderEntry.staleStoryModules)
+	end
+
+	local function releaseCurrentSharedLoader(loaderEntry: LoaderEntry, entry: RequestEntry)
+		local previous = entry.currentSharedLoader
+		if not previous then
+			return
+		end
+
+		entry.currentSharedLoader = nil
+		previous.refCount = math.max(0, previous.refCount - 1)
+		if previous.refCount == 0 and previous ~= loaderEntry.sharedLoader then
+			loaderEntry.retiredSharedLoaders[previous] = nil
+			destroySharedLoader(previous)
+		end
+	end
+
 	local function ensureLoaderEntry(storybookSource: ModuleScript): LoaderEntry
 		local existing = loaderEntries[storybookSource]
 		if existing then
 			return existing
 		end
 
-		local loader = ModuleLoader.createModuleLoader()
-		local loaderEntry: LoaderEntry
-		loaderEntry = {
-			loader = loader,
-			connection = loader.loadedModuleChanged:Connect(function(changedModule)
-				local changedEntry = loaderEntry.requests[changedModule]
-				if changedEntry then
-					loaderEntry.staleStoryModules[changedModule] = true
-					if not changedEntry.currentLoader then
-						scheduleReload(changedEntry, changedModule)
-					end
-					-- Story source changes have a dedicated connection. Only shared
-					-- dependency changes should invalidate sibling stories.
-					return
-				end
-
-				if loaderEntry.knownStoryModules[changedModule] then
-					loaderEntry.staleStoryModules[changedModule] = true
-					return
-				end
-
-				for storyModule in loaderEntry.knownStoryModules do
-					loaderEntry.staleStoryModules[storyModule] = true
-				end
-				for _, entry in loaderEntry.requests do
-					if not entry.currentLoader then
-						scheduleReload(entry, changedModule)
-					end
-				end
-			end),
+		local requests: { [ModuleScript]: RequestEntry } = {}
+		local loaderEntry: LoaderEntry = {
+			sharedLoader = createSharedLoader(storybookSource),
+			isSharedLoaderFresh = true,
+			retiredSharedLoaders = {},
+			sharedReloadTimer = nil,
 			destroyingConnection = storybookSource.Destroying:Connect(function()
 				local entries = {}
-				for _, entry in loaderEntry.requests do
+				for _, entry in requests do
 					table.insert(entries, entry)
 				end
 				for _, entry in entries do
 					cleanupRequestEntry(entry)
 				end
 			end),
-			requests = {},
+			requests = requests,
 			knownStoryModules = {},
 			staleStoryModules = {},
 		}
@@ -372,9 +470,16 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 	local function cleanupLoaderEntry(storybookSource: ModuleScript)
 		local loaderEntry = loaderEntries[storybookSource]
 		if loaderEntry and next(loaderEntry.requests) == nil then
-			loaderEntry.connection:Disconnect()
+			if loaderEntry.sharedReloadTimer then
+				task.cancel(loaderEntry.sharedReloadTimer)
+				loaderEntry.sharedReloadTimer = nil
+			end
 			loaderEntry.destroyingConnection:Disconnect()
-			loaderEntry.loader.clear()
+			destroySharedLoader(loaderEntry.sharedLoader)
+			for retiredLoader in loaderEntry.retiredSharedLoaders do
+				destroySharedLoader(retiredLoader)
+			end
+			table.clear(loaderEntry.retiredSharedLoaders)
 			table.clear(loaderEntry.requests)
 			table.clear(loaderEntry.knownStoryModules)
 			table.clear(loaderEntry.staleStoryModules)
@@ -404,15 +509,22 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		releaseReloadLoaders(entry)
 
 		local loaderEntry = loaderEntries[storybookSource]
-		if loaderEntry and loaderEntry.requests[entry.request.storyModule] == entry then
-			loaderEntry.requests[entry.request.storyModule] = nil
+		if loaderEntry then
+			releaseCurrentSharedLoader(loaderEntry, entry)
+			if loaderEntry.requests[entry.request.storyModule] == entry then
+				loaderEntry.requests[entry.request.storyModule] = nil
+			end
+		else
+			entry.currentSharedLoader = nil
 		end
 
 		removeRecord(entry.request.storyModule, storybookSource)
 		cleanupLoaderEntry(storybookSource)
 	end
 
-	local function promoteReloadLoader(entry: RequestEntry)
+	local function promoteReloadLoader(loaderEntry: LoaderEntry, entry: RequestEntry)
+		releaseCurrentSharedLoader(loaderEntry, entry)
+
 		if entry.currentLoader == entry.reloadLoader then
 			return
 		end
@@ -427,10 +539,44 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		entry.currentConnection = entry.reloadConnection
 	end
 
+	local function promoteSharedLoader(loaderEntry: LoaderEntry, entry: RequestEntry, sharedLoader: SharedLoader)
+		if sharedLoader ~= loaderEntry.sharedLoader and not loaderEntry.retiredSharedLoaders[sharedLoader] then
+			return
+		end
+
+		if entry.currentConnection then
+			entry.currentConnection:Disconnect()
+			entry.currentConnection = nil
+		end
+		if entry.currentLoader then
+			entry.currentLoader.clear()
+			entry.currentLoader = nil
+		end
+
+		if entry.currentSharedLoader == sharedLoader then
+			return
+		end
+
+		releaseCurrentSharedLoader(loaderEntry, entry)
+		entry.currentSharedLoader = sharedLoader
+		sharedLoader.refCount += 1
+	end
+
 	local function createRecord(entry: RequestEntry): StoryModuleRecord
-		local loaderEntry = loaderEntries[entry.request.storybook.source]
+		local storybookSource = entry.request.storybook.source
+		local loaderEntry = loaderEntries[storybookSource]
 		assert(loaderEntry, "Story module loader was cleaned up while a story module was loading")
-		local loader = entry.reloadLoader or loaderEntry.loader
+
+		local sharedLoader: SharedLoader? = nil
+		local loader: ModuleLoader.ModuleLoader
+		if entry.reloadLoader then
+			loader = entry.reloadLoader
+		else
+			local activeSharedLoader = loaderEntry.sharedLoader
+			sharedLoader = activeSharedLoader
+			loaderEntry.isSharedLoaderFresh = false
+			loader = activeSharedLoader.loader
+		end
 
 		--[[
 			The story module is required here first, with the same loader
@@ -450,20 +596,42 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			Storybook instead. `loadStoryModuleData` is told the Storybook is
 			already loaded, so it doesn't run it again.
 		]]
-		local storybook = entry.request.storybook
-		local isStorybookLoadedFromSource = pcall(function()
-			storybook = loadStorybookModule(storybook.source, loader)
-		end)
-		if loader == loaderEntry.loader then
+		local function runLoad(activeLoader: ModuleLoader.ModuleLoader)
+			local activeStorybook = entry.request.storybook
+			local loadedStorybookFromSource = pcall(function()
+				activeStorybook = loadStorybookModule(activeStorybook.source, activeLoader)
+			end)
+			local loadSuccess, loadResult = pcall(function()
+				activeLoader.require(entry.request.storyModule)
+				return loadStoryModuleData(entry.request.storyModule, activeStorybook, activeLoader, true)
+			end)
+			return loadSuccess, loadResult, loadedStorybookFromSource
+		end
+
+		local success, result, isStorybookLoadedFromSource = runLoad(loader)
+		if sharedLoader then
 			entry.isStorybookLoadedFromSource = isStorybookLoadedFromSource
 		end
-		local success, result = pcall(function()
-			loader.require(entry.request.storyModule)
-			return loadStoryModuleData(entry.request.storyModule, storybook, loader, true)
-		end)
 
 		if not success then
 			local problem = describeLoadError(loader, result)
+
+			if sharedLoader and tostring(result):find("Requested module was required recursively", 1, true) then
+				--[[
+					ModuleLoader leaves a module with a syntax error registered
+					as unloaded, so a later Story requiring the same module on
+					the shared loader fails with a recursive-require error
+					instead of the syntax error. Re-running this Story alone on
+					a throwaway loader recovers the real error without rotating
+					the shared loader and splitting healthy siblings' caches.
+				]]
+				local retryLoader = ModuleLoader.createModuleLoader()
+				local retrySuccess, retryResult = runLoad(retryLoader)
+				if not retrySuccess then
+					problem = describeLoadError(retryLoader, retryResult)
+				end
+				retryLoader.clear()
+			end
 
 			--[[
 				While someone types in a module, many of the versions along the
@@ -487,9 +655,14 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			}
 		end
 
-		if loader == entry.reloadLoader then
-			promoteReloadLoader(entry)
-			entry.isStorybookLoadedFromSource = isStorybookLoadedFromSource
+		if not isDestroyed and entry.refCount > 0 and loaderEntries[storybookSource] == loaderEntry then
+			if sharedLoader then
+				promoteSharedLoader(loaderEntry, entry, sharedLoader)
+				entry.isStorybookLoadedFromSource = isStorybookLoadedFromSource
+			elseif loader == entry.reloadLoader then
+				promoteReloadLoader(loaderEntry, entry)
+				entry.isStorybookLoadedFromSource = isStorybookLoadedFromSource
+			end
 		end
 
 		for _, story in result.stories do
@@ -570,6 +743,43 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		processPendingRequests()
 	end
 
+	invalidateSharedLoader = function(storybookSource: ModuleScript, loaderEntry: LoaderEntry)
+		if isDestroyed or loaderEntries[storybookSource] ~= loaderEntry then
+			return
+		end
+
+		-- This reload picks up any edit a pending timer is waiting on, so the
+		-- timer would only rotate the loader a second time.
+		if loaderEntry.sharedReloadTimer then
+			task.cancel(loaderEntry.sharedReloadTimer)
+			loaderEntry.sharedReloadTimer = nil
+		end
+
+		if not loaderEntry.isSharedLoaderFresh then
+			rotateSharedLoader(storybookSource, loaderEntry)
+		end
+
+		for _, entry in loaderEntry.requests do
+			if entry.reloadTimer then
+				task.cancel(entry.reloadTimer)
+				entry.reloadTimer = nil
+			end
+
+			if entry.reloadLoader ~= entry.currentLoader then
+				if entry.reloadConnection then
+					entry.reloadConnection:Disconnect()
+				end
+				if entry.reloadLoader then
+					entry.reloadLoader.clear()
+				end
+			end
+			entry.reloadConnection = nil
+			entry.reloadLoader = nil
+
+			queueRequest(entry, reloadPriority(entry), true)
+		end
+	end
+
 	invalidateRequest = function(entry: RequestEntry, priority: RequestPriority)
 		if isDestroyed or entry.refCount == 0 then
 			return
@@ -599,7 +809,25 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 		local loader = ModuleLoader.createModuleLoader()
 		entry.reloadLoader = loader
 		entry.reloadConnection = loader.loadedModuleChanged:Connect(function(changedModule)
-			scheduleReload(entry, changedModule)
+			local storybookSource = entry.request.storybook.source
+			local loaderEntry = loaderEntries[storybookSource]
+			if not loaderEntry then
+				return
+			end
+
+			if changedModule == entry.request.storyModule then
+				if entry.reloadLoader == entry.currentLoader then
+					scheduleReload(entry, changedModule)
+				end
+				return
+			end
+
+			if loaderEntry.requests[changedModule] then
+				scheduleReload(entry, changedModule)
+				return
+			end
+
+			scheduleSharedReload(storybookSource, loaderEntry, changedModule)
 		end)
 		queueRequest(entry, priority, true)
 	end
@@ -634,6 +862,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				reloadConnection = nil,
 				currentLoader = nil,
 				currentConnection = nil,
+				currentSharedLoader = nil,
 				reloadTimer = nil,
 				sourceConnection = nil,
 				destroyingConnection = nil,
@@ -692,6 +921,10 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 
 	local function clear()
 		for _, loaderEntry in loaderEntries do
+			if loaderEntry.sharedReloadTimer then
+				task.cancel(loaderEntry.sharedReloadTimer)
+				loaderEntry.sharedReloadTimer = nil
+			end
 			for _, entry in loaderEntry.requests do
 				entry.refCount = 0
 				entry.interactiveRefCount = 0
@@ -710,10 +943,14 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 					entry.destroyingConnection = nil
 				end
 				releaseReloadLoaders(entry)
+				entry.currentSharedLoader = nil
 			end
-			loaderEntry.connection:Disconnect()
 			loaderEntry.destroyingConnection:Disconnect()
-			loaderEntry.loader.clear()
+			destroySharedLoader(loaderEntry.sharedLoader)
+			for retiredLoader in loaderEntry.retiredSharedLoaders do
+				destroySharedLoader(retiredLoader)
+			end
+			table.clear(loaderEntry.retiredSharedLoaders)
 			table.clear(loaderEntry.requests)
 			table.clear(loaderEntry.knownStoryModules)
 			table.clear(loaderEntry.staleStoryModules)
