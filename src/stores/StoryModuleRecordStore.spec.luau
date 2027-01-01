@@ -847,6 +847,65 @@ test("reloads with the replacement storybook when the request's storybook change
 	end)
 end)
 
+test("does not reload again when a replacement storybook arrives after a source edit", function()
+	local root = createRoot()
+	local loadCount = Instance.new("IntValue")
+	loadCount.Name = "LoadCount"
+	loadCount.Parent = root
+
+	local storybookModule = Instance.new("ModuleScript")
+	storybookModule.Name = "Live.storybook"
+	storybookModule.Source = 'return { name = "Before", storyRoots = { script.Parent } }'
+	storybookModule.Parent = root
+
+	local storyModule = Instance.new("ModuleScript")
+	storyModule.Name = "Live.story"
+	storyModule.Source = [[
+		script.Parent.LoadCount.Value += 1
+		return { name = "Live", story = function() end }
+	]]
+	storyModule.Parent = root
+
+	local initialRequest: StoryRequest = {
+		storyModule = storyModule,
+		storybook = {
+			name = "Before",
+			source = storybookModule,
+			storyRoots = { root },
+		},
+	}
+
+	recordStore = StoryModuleRecordStore.new()
+	recordStore.request(RequestPriority.Interactive, initialRequest)
+
+	waitFor(function()
+		local record = getRecord(initialRequest)
+		assert(record and record.status == "Loaded", "expected the story to load")
+		expect(record.stories[1].storybook.name).toBe("Before")
+		expect(loadCount.Value).toBe(1)
+	end)
+
+	storybookModule.Source = 'return { name = "After", storyRoots = { script.Parent } }'
+
+	waitFor(function()
+		local record = getRecord(initialRequest)
+		assert(record and record.status == "Loaded", "expected the story to reload from the edited storybook")
+		expect(record.stories[1].storybook.name).toBe("After")
+	end)
+
+	recordStore.request(RequestPriority.Interactive, {
+		storyModule = storyModule,
+		storybook = {
+			name = "After",
+			source = storybookModule,
+			storyRoots = { root },
+		},
+	})
+
+	task.wait(0.2)
+	expect(loadCount.Value).toBe(2)
+end)
+
 test("removes the record when the story module is destroyed", function()
 	recordStore = StoryModuleRecordStore.new()
 	local request = createRequest("Doomed")

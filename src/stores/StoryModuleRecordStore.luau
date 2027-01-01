@@ -39,6 +39,13 @@ type RequestEntry = {
 	-- True while a load for this entry is executing, so a second request
 	-- arriving mid-load does not queue a duplicate.
 	isLoading: boolean,
+	--[[
+		True when the loader watching this entry evaluated
+		`request.storybook.source` itself. That loader already reloads the
+		entry on edits to the Storybook module, so a new `request.storybook`
+		table for the same source does not need to invalidate it again.
+	]]
+	isStorybookLoadedFromSource: boolean,
 	-- Which queue the entry currently sits in, if any. Dedupes queueing and
 	-- lets an Interactive request upgrade a queued Background entry.
 	queuedPriority: RequestPriority?,
@@ -444,9 +451,12 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			already loaded, so it doesn't run it again.
 		]]
 		local storybook = entry.request.storybook
-		pcall(function()
+		local isStorybookLoadedFromSource = pcall(function()
 			storybook = loadStorybookModule(storybook.source, loader)
 		end)
+		if loader == loaderEntry.loader then
+			entry.isStorybookLoadedFromSource = isStorybookLoadedFromSource
+		end
 		local success, result = pcall(function()
 			loader.require(entry.request.storyModule)
 			return loadStoryModuleData(entry.request.storyModule, storybook, loader, true)
@@ -479,6 +489,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 
 		if loader == entry.reloadLoader then
 			promoteReloadLoader(entry)
+			entry.isStorybookLoadedFromSource = isStorybookLoadedFromSource
 		end
 
 		for _, story in result.stories do
@@ -606,7 +617,9 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 			entry = existingEntry
 			if entry.request.storybook ~= storyRequest.storybook then
 				entry.request = storyRequest
-				hasStorybookChanged = true
+				if not entry.isStorybookLoadedFromSource then
+					hasStorybookChanged = true
+				end
 			end
 		else
 			local newEntry: RequestEntry = {
@@ -615,6 +628,7 @@ function StoryModuleRecordStore.new(options: Options?): StoryModuleRecordStore
 				interactiveRefCount = 0,
 				generation = 1,
 				isLoading = false,
+				isStorybookLoadedFromSource = false,
 				queuedPriority = nil,
 				reloadLoader = nil,
 				reloadConnection = nil,
